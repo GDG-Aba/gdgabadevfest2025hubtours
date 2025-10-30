@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:maxplug/constants/colors.dart';
+import 'package:maxplug/controller/dashboard_provider/dashboard_data.dart';
 import 'package:maxplug/utils/text.dart';
 
 class TransactionsList extends StatelessWidget {
-  final List<Map<String, dynamic>> transactions;
+  final List<Transaction> transactions;
 
   const TransactionsList({super.key, required this.transactions});
 
@@ -55,80 +56,83 @@ class TransactionsList extends StatelessWidget {
 
           // Transaction List
           Expanded(
-            child: ListView.builder(
-              itemCount: transactions.length,
-              itemBuilder: (context, index) {
-                final transaction = transactions[index];
-                final isCredit = transaction['type'] == 'credit';
-                return Container(
-                  margin: EdgeInsets.only(bottom: 16.h),
-                  child: Row(
-                    children: [
-                      // Emoji Icon
-                      Center(
-                        child: Text(
-                          transaction['emoji'],
-                          style: TextStyle(fontSize: 20.sp),
-                        ),
-                      ),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 0.w),
+              child: ListView.builder(
+                padding: EdgeInsets.zero,
+                itemCount: transactions.length,
+                itemBuilder: (context, index) {
+                  final transaction = transactions[index];
 
-                      SizedBox(width: 15.w),
-
-                      // Transaction Details
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                  return Padding(
+                    padding: EdgeInsets.only(bottom: 10.h),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
                           children: [
-                            AppText.body(
-                              transaction['name'],
-
-                              fontSize: 15.sp,
-                              fontWeight: FontWeight.w500,
-                              color: Colors.black,
+                            Icon(
+                              transaction.status == '1'
+                                  ? Icons.arrow_circle_up_rounded
+                                  : Icons.arrow_circle_down_rounded,
+                              color:
+                                  transaction.status == '1'
+                                      ? Colors.green
+                                      : Colors.red,
                             ),
-                            SizedBox(height: 4.h),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            SizedBox(width: 5),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  transaction['time'],
-                                  style: TextStyle(
-                                    fontSize: 12.sp,
-                                    color: Colors.grey[600],
+                                SizedBox(
+                                  width: 200,
+                                  child: AppText.body(
+                                    transaction.servicename,
+                                    fontSize: 15.sp,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: 150,
+                                  child: AppText.body(
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    transaction.servicedesc,
+                                    color: textgrey,
+                                    fontSize: 10.sp,
                                   ),
                                 ),
                               ],
                             ),
                           ],
                         ),
-                      ),
-
-                      // Amount
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          AppText.body(
-                            transaction['amount'],
-                            fontSize: 15.sp,
-                            fontWeight: FontWeight.w600,
-                            color: isCredit ? Colors.green : Colors.red,
-                          ),
-                          Text(
-                            transaction['hash'],
-                            style: TextStyle(
-                              fontSize: 10.sp,
-                              color: Colors.grey[400],
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            AppText.body(
+                              "₦${transaction.amount}",
+                              fontSize: 12.sp,
                             ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                );
-              },
+                            SizedBox(
+                              width: 70,
+                              child: AppText.body(
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                transaction.transref,
+                                color: textgrey,
+                                fontSize: 8.sp,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
             ),
           ),
+          SizedBox(height: 90.h),
         ],
       ),
     );

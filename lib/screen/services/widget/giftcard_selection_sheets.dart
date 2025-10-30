@@ -23,13 +23,15 @@ class CountryModel {
 
 class GiftCardType {
   final String name;
+  final List<String> country;
   final String description;
   final IconData icon;
   final Color color;
-  final List<int> denominations; // Available amounts in USD
+  final List<int> denominations;
 
   const GiftCardType({
     required this.name,
+    required this.country,
     required this.description,
     required this.icon,
     required this.color,
@@ -401,8 +403,7 @@ class CountrySelection {
                     ],
                   ),
                 ),
-                if (isSelected)
-                  Icon(Icons.check, color: secondary, size: 16),
+                if (isSelected) Icon(Icons.check, color: secondary, size: 16),
               ],
             ),
           ),
@@ -413,47 +414,132 @@ class CountrySelection {
 // Gift Card Type Selection Helper
 class GiftCardTypeSelection {
   static const List<GiftCardType> giftCardTypes = [
+    // GiftCardType(
+    //   name: "Amazon",
+    //   description: "Shop millions of items worldwide",
+    //   icon: Icons.shopping_cart,
+    //   color: Colors.orange,
+    //   denominations: [10, 15, 20, 25, 30, 50, 100],
+    // ),
     GiftCardType(
       name: "Amazon",
-      description: "Shop millions of items worldwide",
-      icon: Icons.shopping_cart,
+      description: "Physical & e-code",
+      icon: Icons.card_giftcard,
       color: Colors.orange,
-      denominations: [10, 15, 20, 25, 30, 50, 100],
+      denominations: [10, 15, 25, 50, 100, 200, 500],
+      country: ["USA", "UK"],
     ),
     GiftCardType(
-      name: "Apple",
-      description: "App Store, iTunes & Apple services",
-      icon: Icons.apple,
+      name: "iTunes / Apple",
+      description: "E-code, must be unused",
+      icon: Icons.card_giftcard,
       color: Colors.black,
-      denominations: [10, 15, 20, 25, 30, 50, 100],
+      denominations: [10, 15, 25, 50, 100, 200, 500],
+      country: ["USA", "UK"],
     ),
     GiftCardType(
       name: "Google Play",
-      description: "Apps, games, movies & more",
-      icon: Icons.play_arrow,
+      description: "E-code preferred",
+      icon: Icons.card_giftcard,
       color: Colors.green,
-      denominations: [10, 15, 20, 25, 30, 50, 100],
+      denominations: [10, 15, 25, 50, 100, 200, 500],
+      country: ["USA"],
     ),
     GiftCardType(
-      name: "Steam",
-      description: "PC gaming platform",
-      icon: Icons.videogame_asset,
+      name: "Steam Wallet",
+      description: "Code must be visible & unused",
+      icon: Icons.card_giftcard,
+      color: Colors.blueGrey,
+      denominations: [10, 15, 25, 50, 100, 200, 500],
+      country: ["USA"],
+    ),
+    GiftCardType(
+      name: "Xbox Live",
+      description: "USA cards only",
+      icon: Icons.card_giftcard,
+      color: Colors.green,
+      denominations: [10, 15, 25, 50, 100, 200, 500],
+      country: ["USA"],
+    ),
+    GiftCardType(
+      name: "PlayStation (PSN)",
+      description: "Clear image of code",
+      icon: Icons.card_giftcard,
       color: Colors.blue,
-      denominations: [10, 20, 25, 30, 50, 100],
+      denominations: [10, 15, 25, 50, 100, 200, 500],
+      country: ["USA"],
     ),
     GiftCardType(
-      name: "Netflix",
-      description: "Movies and TV shows streaming",
-      icon: Icons.live_tv,
+      name: "Sephora",
+      description: "Physical/e-code",
+      icon: Icons.card_giftcard,
       color: Colors.red,
-      denominations: [15, 25, 30, 50, 100],
+      denominations: [10, 15, 25, 50, 100, 200, 500],
+      country: ["USA"],
     ),
     GiftCardType(
-      name: "Spotify",
-      description: "Music streaming service",
-      icon: Icons.music_note,
-      color: secondary,
-      denominations: [10, 30, 60],
+      name: "Nordstrom",
+      description: "Must be physical with receipt if possible",
+      icon: Icons.card_giftcard,
+      color: Colors.grey,
+      denominations: [10, 15, 25, 50, 100, 200, 500],
+      country: ["USA"],
+    ),
+    GiftCardType(
+      name: "Nike",
+      description: "High rates, physical or e-code",
+      icon: Icons.card_giftcard,
+      color: Colors.black,
+      denominations: [10, 15, 25, 50, 100, 200, 500],
+      country: ["USA"],
+    ),
+    GiftCardType(
+      name: "eBay",
+      description: "Must be checked for balance",
+      icon: Icons.card_giftcard,
+      color: Colors.blue,
+      denominations: [10, 15, 25, 50, 100, 200, 500],
+      country: ["USA"],
+    ),
+    GiftCardType(
+      name: "Walmart",
+      description: "Must be USA issued",
+      icon: Icons.card_giftcard,
+      color: Colors.blue,
+      denominations: [10, 15, 25, 50, 100, 200, 500],
+      country: ["USA"],
+    ),
+    GiftCardType(
+      name: "Target",
+      description: "Physical or e-code",
+      icon: Icons.card_giftcard,
+      color: Colors.red,
+      denominations: [10, 15, 25, 50, 100, 200, 500],
+      country: ["USA"],
+    ),
+    GiftCardType(
+      name: "Razer Gold",
+      description: "Only unused codes",
+      icon: Icons.card_giftcard,
+      color: Colors.green,
+      denominations: [10, 15, 25, 50, 100, 200, 500],
+      country: ["Global"],
+    ),
+    GiftCardType(
+      name: "Vanilla Visa",
+      description: "Require front/back photo + receipt",
+      icon: Icons.card_giftcard,
+      color: Colors.blue,
+      denominations: [10, 15, 25, 50, 100, 200, 500],
+      country: ["USA"],
+    ),
+    GiftCardType(
+      name: "Apple Store (not iTunes)",
+      description: "Must be different from iTunes cards",
+      icon: Icons.card_giftcard,
+      color: Colors.grey,
+      denominations: [10, 15, 25, 50, 100, 200, 500],
+      country: ["USA"],
     ),
   ];
 

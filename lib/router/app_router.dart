@@ -7,6 +7,7 @@ import 'package:maxplug/screen/auth/login_screen.dart';
 import 'package:maxplug/screen/auth/otp_verification_screen.dart';
 import 'package:maxplug/screen/auth/register_screen.dart';
 import 'package:maxplug/screen/auth/register_screen2.dart';
+import 'package:maxplug/screen/card/card_creation.dart';
 import 'package:maxplug/screen/dashboard/more_screen.dart';
 import 'package:maxplug/screen/dashboard/transaction_screen.dart';
 import 'package:maxplug/screen/home_nav/home_navbar.dart';
@@ -14,10 +15,20 @@ import 'package:maxplug/screen/loan/loan_screen.dart';
 import 'package:maxplug/screen/onboarding/splash_screen.dart';
 import 'package:maxplug/screen/onboarding/welcome_screen.dart';
 import 'package:maxplug/screen/pos/pos_screen.dart';
+import 'package:maxplug/screen/profile/account_deletion_request.dart';
+import 'package:maxplug/screen/profile/card_related_issues.dart';
 import 'package:maxplug/screen/profile/change_password_screen.dart';
 import 'package:maxplug/screen/profile/change_pin_screen.dart';
+import 'package:maxplug/screen/profile/chat_support.dart';
+import 'package:maxplug/screen/profile/fix_funding_issue_screen.dart';
+import 'package:maxplug/screen/profile/frequently_asked_questions.dart';
 import 'package:maxplug/screen/profile/help_and_support_screen.dart';
 import 'package:maxplug/screen/profile/kyc_screen.dart';
+import 'package:maxplug/screen/profile/selfcare_history.dart';
+import 'package:maxplug/screen/profile/support/support_chat_dashboard.dart';
+import 'package:maxplug/screen/profile/undelivered_transactions.dart';
+import 'package:maxplug/screen/profile/update_account_Details.dart';
+import 'package:maxplug/screen/profile/update_personal_info.dart';
 import 'package:maxplug/screen/referral/referral_earning_screen.dart';
 import 'package:maxplug/screen/services/boost_socials_screen.dart';
 import 'package:maxplug/screen/services/buy_airtime_screen.dart';
@@ -169,6 +180,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
 
       GoRoute(
+        path: '/$createcard',
+        name: createcard,
+        builder: (context, state) => CardCreationScreen(),
+      ),
+
+      GoRoute(
         path: '/$transactionScreen',
         name: transactionScreen,
         builder: (context, state) => TransactionScreen(),
@@ -223,6 +240,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
 
       GoRoute(
+        path: '/$updatebankdetails',
+        name: updatebankdetails,
+        builder: (context, state) => UpdateBankAccountScreen(),
+      ),
+
+      GoRoute(
+        path: '/$UpdatePersonalInfo',
+        name: updatePersonalInfo,
+        builder: (context, state) => UpdatePersonalInfo(),
+      ),
+
+      GoRoute(
         path: '/$changePasswordScreen',
         name: changePasswordScreen,
         builder: (context, state) => ChangePasswordScreen(),
@@ -244,6 +273,46 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/$forgottenPasswordScreen',
         name: forgottenPasswordScreen,
         builder: (context, state) => ForgottenPasswordScreen(),
+      ),
+      GoRoute(
+        path: '/$chatsupport',
+        name: chatsupport,
+        builder: (context, state) => ChatWithSupportScreen(),
+      ),
+      GoRoute(
+        path: '/$carerelatedissues',
+        name: carerelatedissues,
+        builder: (context, state) => CardRelatedIssuesScreen(),
+      ),
+      GoRoute(
+        path: '/$fixfunding',
+        name: fixfunding,
+        builder: (context, state) => FixFundingIssuesScreen(),
+      ),
+      GoRoute(
+        path: '/$faq',
+        name: faq,
+        builder: (context, state) => FAQScreen(),
+      ),
+      GoRoute(
+        path: '/$selfcare',
+        name: selfcare,
+        builder: (context, state) => SelfcareHistoryScreen(),
+      ),
+      GoRoute(
+        path: '/$undeliveredtransactions',
+        name: undeliveredtransactions,
+        builder: (context, state) => UndeliveredTransactionScreen(),
+      ),
+      GoRoute(
+        path: '/$accountdeletion',
+        name: accountdeletion,
+        builder: (context, state) => AccountDeletionScreen(),
+      ),
+      GoRoute(
+        path: '/$supportchatdashboard',
+        name: supportchatdashboard,
+        builder: (context, state) => SupportChatListScreen(),
       ),
     ],
     // Add error handler to catch navigation errors

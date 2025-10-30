@@ -1,0 +1,382 @@
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:maxplug/controller/auth_provider/auth_dio_client.dart';
+import 'package:maxplug/controller/dashboard_provider/dashboard_provider.dart';
+
+part 'verification_status_provider.g.dart';
+
+@riverpod
+Future<bool> verificationStatusNotifier(Ref ref) async {
+  print('verificationStatusNotifier CALLED');
+
+  const storage = FlutterSecureStorage();
+
+  // 1. Get user identifier (username/email) from secure storage.
+  final useremail = await storage.read(key: 'useremail');
+
+  if (useremail == null) {
+    print('useremail is null');
+    // Cannot check status without an identifier
+    // return false;
+  }
+
+  // Add a simple delay to prevent hammering the API during rapid reloads
+  await Future.delayed(const Duration(milliseconds: 100));
+  final dio = ref.watch(authenticatedDioProvider);
+
+  try {
+    final response = await dio.get(
+      'https://maxplug.sharpshopper.ng/api/checkverificationstatus',
+    );
+
+    print('Verification API Response Data:');
+    print(response.data);
+
+    // Check API verification status
+    final apiVerified = response.data['verificationStatus'] == true;
+
+    // Check storage approval flags
+    final level1Approved =
+        await storage.read(key: 'levelonekycapproval') == 'true';
+    final level2Approved =
+        await storage.read(key: 'leveltwokycapproval') == 'true';
+
+    print('API Verified: $apiVerified');
+    print('Level 1 Approved: $level1Approved');
+    print('Level 2 Approved: $level2Approved');
+
+    // Final verification status - must pass all checks
+    final isVerified = apiVerified && level1Approved && level2Approved;
+
+    print('Final Verification Status: $isVerified');
+
+    // IMPORTANT: Invalidate this provider's data after 5 minutes
+    // to ensure eventual consistency without manual reloading.
+    ref.keepAlive();
+    // Future.delayed(const Duration(minutes: 5), () {
+    //   ref.invalidateSelf();
+    // });
+
+    if (isVerified == true) {
+      print('isVerified IS VERIFIED, CALLING MAXPLUG ENDPOINT NOW');
+    } else {
+      // Log why verification failed
+      if (!apiVerified) {
+        print('Verification failed: API returned false');
+      }
+      if (!level1Approved) {
+        print('Verification failed: Level 1 not approved');
+      }
+      if (!level2Approved) {
+        print('Verification failed: Level 2 not approved');
+      }
+    }
+
+    return isVerified;
+  } on DioException catch (e) {
+    print('DioException caught in verificationStatusNotifier:');
+
+    // Check if the error response data is a String
+    if (e.response?.data is String && e.response!.data.contains('not found')) {
+      // Return false on "not found" but don't throw
+      return false;
+    }
+
+    // Try to extract a meaningful error message from the response data,
+    // otherwise use a generic message based on the status code.
+    final errorMessage =
+        (e.response?.data is Map)
+            ? e.response?.data['message'] ??
+                'Failed to fetch verification status.'
+            : 'API call failed with status ${e.response?.statusCode ?? 'Unknown'}.';
+
+    // For verification status, we return false instead of throwing
+    // to prevent UI crashes, but we log the error
+    print('Verification status error: $errorMessage');
+    return false;
+  } catch (e) {
+    print('Unknown Error caught in verificationStatusNotifier:');
+    print(e);
+
+    /// Returning false here will prevent the UI from crashing
+    /// due to unexpected errors
+    return false;
+  }
+}
+
+// Verification controller provider
+@riverpod
+class VerificationController extends _$VerificationController {
+  final FlutterSecureStorage _storage = const FlutterSecureStorage();
+
+  @override
+  Map<String, dynamic>? build() {
+    return null; // Initially no result
+  }
+
+  Future<Map<String, dynamic>> submitLevelOneVerification() async {
+    print('VerificationController CALLED');
+    print('VerificationController CALLED');
+    try {
+      final dio = ref.watch(authenticatedDioProvider);
+      final response = await dio.get(
+        'https://maxplug.sharpshopper.ng/api/checkverificationstatus',
+      );
+
+      // print('Verification API Response Data:');
+      // print(response.data);
+
+      final kycdetails = response.data['kycDetails'];
+      print('kycdetails');
+      print(kycdetails);
+      final upgradeBody = {
+        "level": 1,
+        "dob": kycdetails['dob']?.toString() ?? '',
+        "state": kycdetails['state']?.toString() ?? '',
+        "city": kycdetails['city']?.toString() ?? '',
+        "address": kycdetails['address']?.toString() ?? '',
+        "bvn": kycdetails['bvn']?.toString() ?? '',
+        "nin": kycdetails['nin']?.toString() ?? '',
+      };
+
+      print('upgradeBody: $upgradeBody');
+      final kycvalidationdio = ref.read(apiServiceProvider);
+      final token = await _storage.read(key: 'auth_token');
+      print('token: $token');
+
+      final upgradeResponse = await kycvalidationdio.post(
+        'https://maxplug.xyz/app/account/upgrade',
+        data: upgradeBody,
+      );
+      print('Upgrade API Response: $upgradeResponse');
+
+      // Check if response indicates success
+      if (upgradeResponse.statusCode == 200 &&
+          upgradeResponse.statusCode != 300) {
+        await _storage.write(key: 'levelonekycapproval', value: 'true');
+        await _storage.write(key: 'levelonekycerror', value: '');
+
+        final result = {
+          'success': true,
+          'message': 'Level 1 verification successful',
+        };
+
+        // Update state with result
+        state = result;
+
+        // Invalidate verification status to refresh with new approval status
+        ref.invalidate(verificationStatusNotifierProvider);
+
+        return result;
+      } else {
+        // Handle non-200 responses
+        await _storage.write(key: 'levelonekycapproval', value: 'false');
+        final errorMessage =
+            upgradeResponse.data?['message'] ?? 'NIN or BVN is invalid';
+        await _storage.write(key: 'levelonekycerror', value: errorMessage);
+
+        final result = {'success': false, 'message': errorMessage};
+
+        state = result;
+
+        // Invalidate verification status to refresh with new approval status
+        ref.invalidate(verificationStatusNotifierProvider);
+
+        return result;
+      }
+    } on DioException catch (e) {
+      await _storage.write(key: 'levelonekycapproval', value: 'false');
+
+      String errorMessage;
+      if (e.response?.data != null) {
+        if (e.response!.data is Map) {
+          errorMessage =
+              e.response!.data['message'] ??
+              e.response!.data['error'] ??
+              'An error occurred. Invalid NIN or BVN, please check and try again';
+        } else if (e.response!.data is String) {
+          errorMessage = e.response!.data;
+        } else {
+          errorMessage =
+              'An error occurred. Invalid NIN or BVN, please check and try again';
+        }
+      } else {
+        errorMessage =
+            'An error occurred. Invalid NIN or BVN, please check and try again';
+      }
+
+      await _storage.write(key: 'levelonekycerror', value: errorMessage);
+      print('Level 1 Verification Error: $errorMessage');
+
+      final result = {'success': false, 'message': errorMessage};
+
+      state = result;
+
+      // Invalidate verification status to refresh with new approval status
+      ref.invalidate(verificationStatusNotifierProvider);
+
+      return result;
+    } catch (e) {
+      await _storage.write(key: 'levelonekycapproval', value: 'false');
+      final errorMessage =
+          'An error occurred. Invalid NIN or BVN, please check and try again';
+      await _storage.write(key: 'levelonekycerror', value: errorMessage);
+
+      print('Unknown error in Level 1 verification: $e');
+      final result = {'success': false, 'message': errorMessage};
+
+      state = result;
+
+      // Invalidate verification status to refresh with new approval status
+      ref.invalidate(verificationStatusNotifierProvider);
+
+      return result;
+    }
+  }
+
+  Future<Map<String, dynamic>> submitLevelTwoVerification() async {
+    try {
+      final dio = ref.watch(authenticatedDioProvider);
+      final kycvalidationdio = ref.read(apiServiceProvider);
+      final response = await dio.get(
+        'https://maxplug.sharpshopper.ng/api/checkverificationstatus',
+      );
+
+      print('submitLevelTwoVerification CALLED');
+      print('Verification API Response Data:');
+      print(response.data);
+
+      final kycdetails = response.data['kycDetails'];
+      final upgradeBody = {
+        "level": 2,
+        "proof_of_address": kycdetails['utilitybillimage']?.toString() ?? '',
+        "nin_slip": kycdetails['idcard']?.toString() ?? '',
+        "user_image": kycdetails['passportphotograph']?.toString() ?? '',
+      };
+
+      print('upgradeBody: $upgradeBody');
+
+      final upgradeResponse = await kycvalidationdio.post(
+        'https://maxplug.xyz/app/account/upgrade',
+        data: upgradeBody,
+      );
+
+      print('Upgrade API Response: $upgradeResponse');
+
+      // Check if response indicates success
+      if (upgradeResponse.statusCode == 200 &&
+          upgradeResponse.statusCode != 300) {
+        await _storage.write(key: 'leveltwokycapproval', value: 'true');
+        await _storage.write(key: 'leveltwokycerror', value: '');
+
+        final result = {
+          'success': true,
+          'message': 'Level 2 verification successful',
+        };
+
+        state = result;
+
+        // Invalidate verification status to refresh with new approval status
+        ref.invalidate(verificationStatusNotifierProvider);
+
+        return result;
+      } else {
+        await _storage.write(key: 'leveltwokycapproval', value: 'false');
+        final errorMessage =
+            upgradeResponse.data?['message'] ?? 'NIN or BVN is invalid';
+        await _storage.write(key: 'leveltwokycerror', value: errorMessage);
+
+        final result = {'success': false, 'message': errorMessage};
+
+        state = result;
+
+        // Invalidate verification status to refresh with new approval status
+        ref.invalidate(verificationStatusNotifierProvider);
+
+        return result;
+      }
+    } on DioException catch (e) {
+      await _storage.write(key: 'leveltwokycapproval', value: 'false');
+
+      String errorMessage;
+      if (e.response?.data != null) {
+        if (e.response!.data is Map) {
+          errorMessage =
+              e.response!.data['message'] ??
+              e.response!.data['error'] ??
+              'An error occurred. Invalid NIN or BVN, please check and try again';
+        } else if (e.response!.data is String) {
+          errorMessage = e.response!.data;
+        } else {
+          errorMessage =
+              'An error occurred. Invalid NIN or BVN, please check and try again';
+        }
+      } else {
+        errorMessage =
+            'An error occurred. Invalid NIN or BVN, please check and try again';
+      }
+
+      await _storage.write(key: 'leveltwokycerror', value: errorMessage);
+      print('Level 2 Verification Error: $errorMessage');
+
+      final result = {'success': false, 'message': errorMessage};
+
+      state = result;
+
+      // Invalidate verification status to refresh with new approval status
+      ref.invalidate(verificationStatusNotifierProvider);
+
+      return result;
+    } catch (e) {
+      await _storage.write(key: 'leveltwokycapproval', value: 'false');
+      final errorMessage =
+          'An error occurred. Invalid NIN or BVN, please check and try again';
+      await _storage.write(key: 'leveltwokycerror', value: errorMessage);
+
+      print('Unknown error in Level 2 verification: $e');
+      final result = {'success': false, 'message': errorMessage};
+
+      state = result;
+
+      // Invalidate verification status to refresh with new approval status
+      ref.invalidate(verificationStatusNotifierProvider);
+
+      return result;
+    }
+  }
+
+  // Helper method to check current approval status
+  Future<Map<String, bool>> getCurrentApprovalStatus() async {
+    final level1Approved =
+        await _storage.read(key: 'levelonekycapproval') == 'true';
+    final level2Approved =
+        await _storage.read(key: 'leveltwokycapproval') == 'true';
+
+    return {'level1Approved': level1Approved, 'level2Approved': level2Approved};
+  }
+
+  // Method to manually set approval status (for testing/debugging)
+  Future<void> setApprovalStatus({bool? level1, bool? level2}) async {
+    if (level1 != null) {
+      await _storage.write(
+        key: 'levelonekycapproval',
+        value: level1.toString(),
+      );
+    }
+    if (level2 != null) {
+      await _storage.write(
+        key: 'leveltwokycapproval',
+        value: level2.toString(),
+      );
+    }
+
+    // Invalidate verification status to refresh with new approval status
+    ref.invalidate(verificationStatusNotifierProvider);
+  }
+
+  void clearResult() {
+    state = null;
+  }
+}

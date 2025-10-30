@@ -1,17 +1,34 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:maxplug/constants/constants.dart';
+import 'package:maxplug/controller/auth_provider/user_provider.dart';
+import 'package:maxplug/controller/dashboard_provider/dashboard_data.dart';
+import 'package:maxplug/controller/dashboard_provider/dashboard_provider.dart';
+import 'package:maxplug/controller/dashboard_provider/referral_provider.dart';
 import 'package:maxplug/router/app_router.dart';
 import 'package:maxplug/router/route_constants.dart';
 import 'package:maxplug/utils/text.dart';
 
-class DashBoardCard extends StatelessWidget {
+class DashBoardCard extends ConsumerWidget {
   const DashBoardCard({super.key});
+  void _copyToClipboard(BuildContext context, String text) {
+    Clipboard.setData(ClipboardData(text: text)).then((_) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: AppText.body("Referral code copied!", color: white),
+          backgroundColor: secondary,
+        ),
+      );
+    });
+  }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final asyncDashboardData = ref.watch(dashboardNotifierProvider);
     return Container(
       padding: EdgeInsets.only(top: 10.h),
       width: double.infinity,
@@ -27,17 +44,26 @@ class DashBoardCard extends StatelessWidget {
           ),
         ],
       ),
-      child: Column(
-        children: [
-          // buildKycInfo(),
-          buildAccountSection(),
-          SizedBox(height: 10.h),
-          buildBalanceCard(),
-          SizedBox(height: 10.h),
-          buildTransactionHeader(),
-          SizedBox(height: 10.h),
-          buildRecentTransactions(),
-        ],
+      child: asyncDashboardData.when(
+        data: (data) {
+          return Column(
+            children: [
+              buildAccountSection(context, ref),
+              SizedBox(height: 10.h),
+              buildBalanceCard(data), // Pass data to the balance card
+              SizedBox(height: 10.h),
+              buildTransactionHeader(),
+              SizedBox(height: 10.h),
+              // The buildRecentTransactions must be wrapped in Expanded
+              // to fill the remaining space in this Column.
+              buildRecentTransactions(
+                data.transactions,
+              ), // Pass data to transactions
+            ],
+          );
+        },
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, stack) => Center(child: Text('Error: $error')),
       ),
     );
   }
@@ -57,7 +83,13 @@ class DashBoardCard extends StatelessWidget {
     );
   }
 
-  Widget buildBalanceCard() {
+  Widget buildBalanceCard(DashboardData data) {
+    // Create a formatter for displaying Nigerian Naira with thousands separators
+    final formatter = NumberFormat('#,##0', 'en_US');
+    // Assuming data.wallet is a String, parse it to a number first
+    final walletAmount = double.tryParse(data.wallet) ?? 0.0;
+    // Format the number
+    final formattedWallet = formatter.format(walletAmount);
     return Consumer(
       builder: (_, ref, __) {
         return Container(
@@ -74,6 +106,7 @@ class DashBoardCard extends StatelessWidget {
               children: [
                 Column(
                   mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     AppText.body(
                       "Available Balance",
@@ -81,7 +114,7 @@ class DashBoardCard extends StatelessWidget {
                       color: white,
                     ),
                     AppText.body(
-                      "4,000.00",
+                      "₦$formattedWallet",
                       fontSize: 20.sp,
                       fontWeight: FontWeight.w700,
                       color: white,
@@ -108,7 +141,9 @@ class DashBoardCard extends StatelessWidget {
     );
   }
 
-  Widget buildAccountSection() {
+  Widget buildAccountSection(context, WidgetRef ref) {
+    final asyncUsername = ref.watch(usernameProvider);
+    final asyncReferralData = ref.watch(referralNotifierProvider);
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -123,27 +158,81 @@ class DashBoardCard extends StatelessWidget {
             children: [
               Image.asset(maxplugLogo),
               SizedBox(width: 5.w),
-              AppText.body(
-                "HUSSIAN ZUBIR...",
-                fontSize: 10.sp,
-                color: black,
-                fontWeight: FontWeight.w700,
+
+              asyncUsername.when(
+                data: (username) {
+                  return SizedBox(
+                    width: 100,
+                    child: AppText.body(
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      username ?? 'John Doe',
+                      fontSize: 13.sp,
+                      color: black,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  );
+                },
+                loading:
+                    () => AppText.body(
+                      "Loading...",
+                      fontSize: 16.sp,
+                      color: black,
+                      fontWeight: FontWeight.w600,
+                    ),
+                error:
+                    (err, stack) => AppText.body(
+                      "Welcome back!",
+                      fontSize: 16.sp,
+                      color: black,
+                      fontWeight: FontWeight.w600,
+                    ),
               ),
               SizedBox(width: 5.w),
               Container(height: 10, width: .5, color: black),
               SizedBox(width: 5.w),
-              AppText.body(
-                "9035363738",
-                fontSize: 10.sp,
-                color: black,
-                fontWeight: FontWeight.w700,
+
+              asyncReferralData.when(
+                data:
+                    (data) => AppText.body(
+                      "${data.referralCode}",
+                      fontSize: 10.sp,
+                      color: black,
+                      fontWeight: FontWeight.w700,
+                    ),
+                loading:
+                    () => AppText.body(
+                      "loading...",
+                      fontSize: 10.sp,
+                      color: black,
+                      fontWeight: FontWeight.w700,
+                    ),
+                error:
+                    (error, stack) => AppText.body(
+                      "N/A",
+                      fontSize: 10.sp,
+                      color: Colors.red,
+                      fontWeight: FontWeight.w700,
+                    ),
               ),
             ],
           ),
         ),
         SizedBox(width: 10.w),
 
-        SvgPicture.asset(copyIcon),
+        // SvgPicture.asset(copyIcon),
+        asyncReferralData.when(
+          data:
+              (data) => GestureDetector(
+                onTap: () => _copyToClipboard(context, "${data.referralCode}"),
+                child: SvgPicture.asset(copyIcon),
+              ),
+          loading:
+              () => const SizedBox.shrink(), // Don't show icon while loading
+          error:
+              (error, stack) =>
+                  const SizedBox.shrink(), // Don't show icon on error
+        ),
       ],
     );
   }
@@ -161,52 +250,95 @@ class DashBoardCard extends StatelessWidget {
     );
   }
 
-  Widget buildRecentTransactions() {
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 20.w),
-      child: Column(
-        children: List.generate(2, (index) {
-          return Padding(
-            padding: EdgeInsets.only(bottom: 10.h),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.arrow_circle_down_rounded, color: black),
-                    SizedBox(width: 5),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        AppText.body(
-                          "Anna Bello",
-                          fontSize: 15.sp,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        AppText.body(
-                          "Transfer",
+  Widget buildRecentTransactions(List<Transaction> transactions) {
+    if (transactions.isEmpty) {
+      return Container(
+        alignment: Alignment.center, // Center the text within the container
+        padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 20.h),
+        child: AppText.body(
+          "No recent transactions",
+          fontSize: 14.sp,
+          color: textgrey,
+          fontWeight: FontWeight.w500,
+        ),
+      );
+    }
+
+    // FIX: Removed the outer SizedBox and the unnecessary nested Expanded.
+    // The Expanded now directly wraps the Padding/ListView.builder, allowing
+    // the list to take up the remaining height in the parent Column.
+    return Expanded(
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 20.w),
+        child: ListView.builder(
+          padding: EdgeInsets.zero,
+          itemCount: transactions.length,
+          itemBuilder: (context, index) {
+            final transaction = transactions[index];
+
+            return Padding(
+              padding: EdgeInsets.only(bottom: 10.h),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        transaction.status == '1'
+                            ? Icons.arrow_circle_up_rounded
+                            : Icons.arrow_circle_down_rounded,
+                        color:
+                            transaction.status == '1'
+                                ? Colors.green
+                                : Colors.red,
+                      ),
+                      SizedBox(width: 5),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width: 200,
+                            child: AppText.body(
+                              transaction.servicename,
+                              fontSize: 15.sp,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          SizedBox(
+                            width: 150,
+                            child: AppText.body(
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              transaction.servicedesc,
+                              color: textgrey,
+                              fontSize: 10.sp,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      AppText.body("₦${transaction.amount}", fontSize: 12.sp),
+                      SizedBox(
+                        width: 70,
+                        child: AppText.body(
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          transaction.transref,
                           color: textgrey,
-                          fontSize: 10.sp,
+                          fontSize: 8.sp,
                         ),
-                      ],
-                    ),
-                  ],
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    AppText.body("+₦20,000", fontSize: 12.sp),
-                    AppText.body(
-                      "89a5a0dbea8fe0cc3364dca25182f6",
-                      color: textgrey,
-                      fontSize: 8.sp,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          );
-        }),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }

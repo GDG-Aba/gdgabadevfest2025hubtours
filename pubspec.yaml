@@ -1,7 +1,7 @@
 name: maxplug
 description: "A new Flutter project."
 
-publish_to: 'none'
+publish_to: "none"
 
 version: 1.0.0+1
 
@@ -46,10 +46,24 @@ dependencies:
   get_it: ^8.0.3
   camera: ^0.11.1
   timeline_tile: ^2.0.0
+  riverpod:
+  freezed_annotation: ^2.4.1
+  json_annotation: ^4.8.1
+  local_auth:
+  firebase_core: ^4.2.0
+  firebase_auth: ^6.1.1
+  cloud_firestore: ^6.0.3
+  firebase_messaging: ^16.0.3
+  flutter_local_notifications: ^19.4.2
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  riverpod_generator: ^2.4.5
+  build_runner: ^2.4.8
+  freezed: ^2.4.2
+  json_serializable: ^6.7.1
+  riverpod_annotation: ^2.3.5
 
   flutter_lints: ^5.0.0
 
@@ -68,16 +82,16 @@ flutter_native_splash:
   web: false
   ios_content_mode: scaleAspectFit
 
-  android_12: 
+  android_12:
     color: "#223203"
     image: "assets/images/maxplug-logo2.png"
   fullscreen: true
 
 flutter:
-
   uses-material-design: true
 
   assets:
     - assets/images/
     - assets/icons/
 
+disable-swift-package-manager: true

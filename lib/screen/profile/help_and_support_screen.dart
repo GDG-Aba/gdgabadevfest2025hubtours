@@ -1,30 +1,54 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:maxplug/constants/colors.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:maxplug/router/app_router.dart';
+import 'package:maxplug/router/route_constants.dart';
 import 'package:maxplug/utils/text.dart';
-import 'package:maxplug/widgets/app_button.dart';
 import 'package:maxplug/widgets/custom_appbar.dart';
+import '../../widgets/app_button.dart';
 
-class HelpAndSupportScreen extends StatelessWidget {
+// List of authorized support email addresses
+const List<String> SUPPORT_EMAILS = [
+  'support@maxplug.com',
+  'admin@maxplug.com', 'muhammedmonsur50@gmail.com',
+  // Add more authorized emails here
+];
+
+class HelpAndSupportScreen extends ConsumerStatefulWidget {
   const HelpAndSupportScreen({super.key});
 
   @override
+  ConsumerState<HelpAndSupportScreen> createState() =>
+      _HelpAndSupportScreenState();
+}
+
+class _HelpAndSupportScreenState extends ConsumerState<HelpAndSupportScreen> {
+  // Check if current user is a support staff member
+  bool get _isSupportStaff {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || user.email == null) return false;
+    return SUPPORT_EMAILS.contains(user.email!.toLowerCase());
+  }
+
+  @override
   Widget build(BuildContext context) {
+    // ref.invalidate(referralNotifierProvider);
     return Scaffold(
-      appBar: CustomAppbar(title: "Help and Support"),
-      backgroundColor: scaffoldBackgroundColor,
+      appBar: const CustomAppbar(title: "Help and Support"),
       body: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           children: [
+            // --- Common Issues Section ---
             Container(
-              padding: EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 10.h),
               decoration: BoxDecoration(
-                color: white,
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
-                    color: black.withOpacity(0.05),
+                    color: Colors.black.withOpacity(0.05),
                     blurRadius: 20,
                     offset: const Offset(0, 8),
                   ),
@@ -36,34 +60,39 @@ class HelpAndSupportScreen extends StatelessWidget {
                     'Fix Funding Issues',
                     'Deposit not reflecting? Use here',
                     Icons.chevron_right,
+                    fixfunding,
                   ),
                   _buildSettingsItem(
                     'Undelivered Transaction',
                     "Resolve all your transaction issues",
                     Icons.chevron_right,
+                    undeliveredtransactions,
                   ),
                   _buildSettingsItem(
                     'Card Related Issues',
                     "See the frequent questions",
                     Icons.chevron_right,
+                    carerelatedissues,
                   ),
                   _buildSettingsItem(
                     'Frequently Asked Questions',
                     "See the frequent questions",
                     Icons.chevron_right,
+                    faq,
                   ),
                 ],
               ),
             ),
-            SizedBox(height: 20),
+            SizedBox(height: 20.h),
+            // --- Selfcare History Section ---
             Container(
-              padding: EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 10.h),
               decoration: BoxDecoration(
-                color: white,
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
-                    color: black.withOpacity(0.05),
+                    color: Colors.black.withOpacity(0.05),
                     blurRadius: 20,
                     offset: const Offset(0, 8),
                   ),
@@ -75,43 +104,67 @@ class HelpAndSupportScreen extends StatelessWidget {
                     'My Selfcare History',
                     'View all your created issues',
                     Icons.chevron_right,
+                    selfcare,
                   ),
                 ],
               ),
             ),
-            Spacer(),
+            const Spacer(),
+            // --- Chat Button ---
             AppText.body("Issue not listed above?"),
-            SizedBox(height: 10),
+            SizedBox(height: 10.h),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: AppButton.primary(title: "Chat with us"),
+              child: AppButton.primary(
+                title: "Chat with us",
+                onTap: () {
+                  ref.read(routerProvider).pushNamed(chatsupport);
+                },
+              ),
             ),
-            SizedBox(height: 20),
+            SizedBox(height: 10.h),
+            // --- Support Staff Button (Only visible to authorized emails) ---
+            if (_isSupportStaff)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: AppButton.primary(
+                  title: "View Customer Chats",
+                  onTap: () {
+                    ref.read(routerProvider).pushNamed(supportchatdashboard);
+                  },
+                ),
+              ),
+            SizedBox(height: 20.h),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildSettingsItem(String title, String subTitle, IconData icon) {
+  /// Builds a clickable setting item and handles navigation using Riverpod ref.
+  Widget _buildSettingsItem(
+    String title,
+    String subTitle,
+    IconData icon,
+    String url,
+  ) {
     return InkWell(
       onTap: () {
-        // Handle navigation
-        print('Tapped on $title');
+        ref.read(routerProvider).pushNamed(url);
       },
       child: Container(
-        padding: EdgeInsets.symmetric(vertical: 10, horizontal: 0),
+        padding: EdgeInsets.symmetric(vertical: 10.h, horizontal: 0),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AppText.body(title, fontSize: 15.sp, color: black),
+                AppText.body(title, fontSize: 15.sp, color: Colors.black),
                 AppText.body(
                   subTitle,
                   fontSize: 12.sp,
-                  color: black.withOpacity(.5),
+                  color: Colors.black.withOpacity(.5),
                 ),
               ],
             ),

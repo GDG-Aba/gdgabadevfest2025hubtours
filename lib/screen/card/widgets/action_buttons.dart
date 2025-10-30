@@ -9,12 +9,15 @@ class ActionButtons extends StatelessWidget {
   final bool showCardDetails;
   final VoidCallback onViewTapped;
   final String selectedCurrency;
+  // Added cardId to be passed to the top-up screen
+  final String cardId;
 
   const ActionButtons({
     super.key,
     required this.showCardDetails,
     required this.onViewTapped,
     required this.selectedCurrency,
+    required this.cardId, // Required to pass the ID of the active card
   });
 
   @override
@@ -31,8 +34,10 @@ class ActionButtons extends StatelessWidget {
               context,
               MaterialPageRoute(
                 builder:
-                    (context) =>
-                        CardTopUpScreen(currencyType: selectedCurrency),
+                    (context) => CardTopUpScreen(
+                      currencyType: selectedCurrency,
+                      cardId: cardId, // Passing the active cardId
+                    ),
               ),
             );
           },

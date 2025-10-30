@@ -6,16 +6,16 @@ import 'package:maxplug/constants/colors.dart';
 import 'package:maxplug/utils/text.dart';
 
 class BankModel {
-  final String name;
+  final String? name;
   final IconData icon;
   final Color color;
-  final String? code;
+  final String code;
 
   const BankModel({
     required this.name,
-    required this.icon,
-    required this.color,
-    this.code,
+    this.icon = Icons.local_post_office_outlined,
+    this.color = Colors.black45,
+    this.code = '1111',
   });
 }
 
@@ -153,7 +153,7 @@ class _BankSelectionSheetState extends State<BankSelectionSheet> {
     setState(() {
       filteredBanks =
           (widget.customBanks ?? _defaultBanks)
-              .where((bank) => bank.name.toLowerCase().contains(query))
+              .where((bank) => bank.name!.toLowerCase().contains(query))
               .toList();
     });
   }
@@ -335,7 +335,7 @@ class _BankSelectionSheetState extends State<BankSelectionSheet> {
                                               CrossAxisAlignment.start,
                                           children: [
                                             AppText.body(
-                                              bank.name,
+                                              bank.name.toString(),
                                               fontSize: 15.sp,
                                               fontWeight:
                                                   isSelected

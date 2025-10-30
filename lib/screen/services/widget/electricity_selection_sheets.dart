@@ -7,13 +7,17 @@ import 'package:maxplug/utils/text.dart';
 
 // Models for electricity services
 class ElectricityProvider {
+  final int id;
   final String name;
+  final String planId;
   final String code;
   final IconData icon;
   final Color color;
 
   const ElectricityProvider({
+    required this.id,
     required this.name,
+    required this.planId,
     required this.code,
     required this.icon,
     required this.color,
@@ -293,42 +297,88 @@ class _ElectricitySelectionSheetState<T>
 class ElectricityProviderSelection {
   static const List<ElectricityProvider> providers = [
     ElectricityProvider(
+      id: 3,
+      name: "Kano Electric",
+      code: "KEDCO",
+      planId: "kano-electric",
+      icon: Icons.electrical_services,
+      color: Colors.red,
+    ),
+    ElectricityProvider(
+      id: 3,
+      name: "Ibadan Electric",
+      code: "IBEDC",
+      planId: "ibadan-electric",
+      icon: Icons.electrical_services,
+      color: Colors.yellow,
+    ),
+    ElectricityProvider(
+      id: 6,
+      name: "Enugu Electric",
+      code: "ENUGU",
+      planId: "enugu-electric",
+      icon: Icons.electrical_services,
+      color: Colors.grey,
+    ),
+    ElectricityProvider(
+      id: 6,
+      name: "Benin Electric",
+      code: "BENIN",
+      planId: "benin-electric",
+      icon: Icons.electrical_services,
+      color: Colors.indigo,
+    ),
+    ElectricityProvider(
+      id: 11,
+      planId: "yola-electric",
       name: "Ikeja Electric (IKEDC)",
       code: "IKEDC",
       icon: Icons.electrical_services,
       color: Colors.blue,
     ),
     ElectricityProvider(
-      name: "Eko Electricity (EKEDC)",
-      code: "EKEDC",
+      id: 14,
+      planId: "aba-electric",
+      name: "Aba Electric",
+      code: "ABA",
       icon: Icons.electrical_services,
       color: Colors.green,
     ),
     ElectricityProvider(
+      id: 8,
+      planId: "abuja-electric",
       name: "Abuja Electricity (AEDC)",
       code: "AEDC",
       icon: Icons.electrical_services,
       color: Colors.orange,
     ),
     ElectricityProvider(
+      id: 4,
+      planId: "portharcourt-electric",
       name: "Port Harcourt Electric (PHED)",
       code: "PHED",
       icon: Icons.electrical_services,
       color: Colors.purple,
     ),
     ElectricityProvider(
+      id: 9,
+      planId: "enugu-electric",
       name: "Enugu Electricity (EEDC)",
       code: "EEDC",
       icon: Icons.electrical_services,
       color: Colors.red,
     ),
     ElectricityProvider(
+      id: 7,
+      planId: "kaduna-electric",
       name: "Kaduna Electric (KEDC)",
       code: "KEDC",
       icon: Icons.electrical_services,
       color: Colors.teal,
     ),
     ElectricityProvider(
+      id: 5,
+      planId: "jos-electric",
       name: "Jos Electricity (JED)",
       code: "JED",
       icon: Icons.electrical_services,
