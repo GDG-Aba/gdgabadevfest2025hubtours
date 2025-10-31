@@ -9,6 +9,7 @@ import 'package:maxplug/constants/colors.dart';
 import 'package:maxplug/constants/image_url.dart';
 import 'package:maxplug/controller/auth_provider/user_provider.dart';
 import 'package:maxplug/controller/dashboard_provider/dashboard_provider.dart';
+import 'package:maxplug/controller/profile_update_provider/personal_info_provider.dart';
 import 'package:maxplug/controller/verification_provider/verification_status_provider.dart';
 import 'package:maxplug/router/app_router.dart';
 import 'package:maxplug/router/route_constants.dart';
@@ -26,6 +27,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool darkMode = true;
   bool _isLoggingOut = false;
   final LocalAuthentication auth = LocalAuthentication();
+
+  @override
+  void initState() {
+    super.initState();
+    // Fetch profile data when settings screen loads
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.invalidate(personalInfoNotifierProvider);
+    });
+  }
 
   Future<bool> authenticate() async {
     try {
@@ -52,9 +62,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  // --- LOGOUT LOGIC ---
   Future<void> _handleLogout() async {
-    // Check if the widget is mounted before setting state
     if (!mounted) return;
 
     setState(() {
@@ -64,7 +72,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     const storage = FlutterSecureStorage();
     final dio = ref.read(apiServiceProvider);
 
-    // 1. Clear local secure storage first (removes auth token and username)
     await storage.delete(key: 'auth_token');
     await storage.delete(key: 'token');
     await storage.delete(key: 'access');
@@ -72,11 +79,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await storage.delete(key: 'username');
 
     try {
-      // 2. Call the server logout API to invalidate the session
       await dio.post('https://maxplug.xyz/app/auth/logout');
       print("Server logged out successfully.");
     } on DioException catch (e) {
-      // Log error but proceed with navigation since local token is cleared
       print(
         'Logout API call failed, proceeding with local logout: ${e.response?.data['message'] ?? e.message}',
       );
@@ -84,13 +89,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       print('Unexpected error during logout: $e');
     }
 
-    // 3. Navigate to login screen and clear all previous routes
     if (mounted) {
       await storage.delete(key: 'auth_token');
       ref.read(routerProvider).pushNamed(loginScreen);
     }
 
-    // Reset loading state (only if we failed to navigate or need to ensure state consistency)
     if (mounted) {
       setState(() {
         _isLoggingOut = false;
@@ -98,7 +101,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  // --- CONFIRMATION DIALOG ---
   void _showLogoutConfirmationDialog(BuildContext context) {
     showDialog(
       context: context,
@@ -122,7 +124,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           actions: <Widget>[
             TextButton(
               onPressed: () {
-                Navigator.of(dialogContext).pop(); // Dismiss dialog
+                Navigator.of(dialogContext).pop();
               },
               child: AppText.body(
                 'Cancel',
@@ -133,14 +135,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             TextButton(
               onPressed: () {
-                Navigator.of(dialogContext).pop(); // Dismiss dialog
-                _handleLogout(); // Execute the actual logout
+                Navigator.of(dialogContext).pop();
+                _handleLogout();
               },
               child: AppText.body(
                 'Logout',
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: Colors.red, // Use red for destructive action
+                color: Colors.red,
               ),
             ),
           ],
@@ -149,21 +151,67 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  // --- WIDGET BUILDING ---
+  Widget _buildProfileAvatar(String? profileImageUrl) {
+    if (profileImageUrl != null && profileImageUrl.isNotEmpty) {
+      return Container(
+        width: 60,
+        height: 60,
+        padding: EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: primaryLight, width: 3),
+        ),
+        child: ClipOval(
+          child: Image.network(
+            profileImageUrl,
+            fit: BoxFit.cover,
+            loadingBuilder: (context, child, loadingProgress) {
+              if (loadingProgress == null) return child;
+              return Center(
+                child: CircularProgressIndicator(
+                  value:
+                      loadingProgress.expectedTotalBytes != null
+                          ? loadingProgress.cumulativeBytesLoaded /
+                              loadingProgress.expectedTotalBytes!
+                          : null,
+                  strokeWidth: 2,
+                ),
+              );
+            },
+            errorBuilder: (context, error, stackTrace) {
+              return Image.asset(userImg, fit: BoxFit.cover);
+            },
+          ),
+        ),
+      );
+    } else {
+      return Container(
+        width: 60,
+        height: 60,
+        padding: EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: primaryLight, width: 3),
+        ),
+        child: ClipOval(child: Image.asset(userImg, fit: BoxFit.cover)),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final asyncUsername = ref.watch(usernameProvider);
-    // ref.read(kycReloadSignalProvider.notifier).state++;
     final asyncVerificationStatus = ref.watch(
       verificationStatusNotifierProvider,
     );
+    final asyncProfileData = ref.watch(personalInfoNotifierProvider);
 
-    // Determine the status and color based on the verification provider
     final isVerified = asyncVerificationStatus.value ?? false;
     final statusText = isVerified ? 'Verified' : 'Unverified';
     final statusColor = isVerified ? Colors.green : Colors.red.shade600;
-    // Check if verification status is still being fetched
     final isVerificationLoading = asyncVerificationStatus.isLoading;
+
+    final String? profileImageUrl = asyncProfileData.value?.profileImageUrl;
 
     return Scaffold(
       backgroundColor: scaffoldBackgroundColor,
@@ -173,7 +221,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Profile Section (unchanged)
               Row(
                 children: [
                   GestureDetector(
@@ -183,16 +230,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             .pushNamed(updatePersonalInfo),
                     child: Stack(
                       children: [
-                        Container(
-                          width: 60,
-                          height: 60,
-                          padding: EdgeInsets.all(2),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(color: primaryLight, width: 3),
-                          ),
-                          child: Image.asset(userImg),
-                        ),
+                        _buildProfileAvatar(profileImageUrl),
                         Positioned(
                           left: 40.w,
                           right: 0,
@@ -219,7 +257,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             asyncUsername.when(
                               data: (username) {
                                 return SizedBox(
-                                  // width: 150,
                                   child: AppText.body(
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -246,11 +283,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   ),
                             ),
                             SizedBox(width: 4),
-                            // CONDITIONAL CHECK MARK ICON: Only show if verified AND not loading
                             if (isVerified && !isVerificationLoading)
                               Icon(Icons.verified, color: secondary, size: 15),
-
-                            // SHOW LOADING SPINNER WHILE FETCHING STATUS
                             if (isVerificationLoading)
                               SizedBox(
                                 height: 15,
@@ -260,11 +294,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   color: secondary,
                                 ),
                               ),
-                            // Icon(Icons.verified, color: secondary, size: 15),
                           ],
                         ),
                         SizedBox(height: 4),
-                        // CONDITIONAL KYC STATUS TEXT
                         RichText(
                           text: TextSpan(
                             text: 'KYC Status: ',
@@ -275,7 +307,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             ),
                             children: [
                               TextSpan(
-                                // Dynamically set text and color based on verification status
                                 text:
                                     isVerificationLoading
                                         ? 'Checking...'
@@ -335,7 +366,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           () => ref
                               .read(routerProvider)
                               .pushNamed(updatebankdetails),
-                      //
                       'Add Bank Accounts',
                       Icons.chevron_right,
                     ),
@@ -345,7 +375,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
               SizedBox(height: 20),
 
-              // Security Section
               _buildSectionTitle('Security'),
               SizedBox(height: 10),
               Container(
@@ -412,7 +441,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       const storage = FlutterSecureStorage();
 
                       if (value) {
-                        // Enable biometrics – ask user to authenticate first
                         bool didAuthenticate = await authenticate();
                         if (didAuthenticate) {
                           await storage.write(
@@ -423,24 +451,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             SnackBar(content: Text("Biometric login enabled")),
                           );
                         } else {
-                          // If authentication fails, turn switch OFF again
                           setState(() {
                             biometricLogin = false;
                           });
                         }
                       } else {
-                        // Disable biometrics
                         await storage.delete(key: 'use_biometrics');
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(content: Text("Biometric login disabled")),
                         );
                       }
                     }),
-                    // _buildToggleItem('Dark Mode', darkMode, (value) {
-                    //   setState(() {
-                    //     darkMode = value;
-                    //   });
-                    // }),
                     _buildSettingsItem(
                       'Notification Settings',
                       Icons.chevron_right,
@@ -449,7 +470,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ),
 
-              // More Section
               SizedBox(height: 20),
               _buildSectionTitle('More'),
               SizedBox(height: 8),
@@ -484,7 +504,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ref.read(routerProvider).pushNamed(accountdeletion);
                       },
                     ),
-                    // Pass the dialog function to the logout item
                     _buildLogoutItem(
                       "Logout",
                       () => _showLogoutConfirmationDialog(context),
@@ -552,17 +571,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  // Updated _buildLogoutItem: onTap now triggers the confirmation dialog
   Widget _buildLogoutItem(
     String title,
-    VoidCallback onTapAction, // This now expects the dialog function
+    VoidCallback onTapAction,
     bool isLoading,
   ) {
     return InkWell(
-      onTap:
-          isLoading
-              ? null
-              : onTapAction, // Disable tap when loading, otherwise show dialog
+      onTap: isLoading ? null : onTapAction,
       child: Container(
         margin: EdgeInsets.only(top: 10, bottom: 10),
         child: Row(

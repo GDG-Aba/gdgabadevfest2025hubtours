@@ -120,7 +120,7 @@ class SignupNotifier extends _$SignupNotifier {
 
       // Check local backend (Django)
       final checklocaldb = await dio.post(
-        'http://127.0.0.1:8000/userlogincheck',
+        'https://maxplug.sharpshopper.ng/userlogincheck',
         data: {
           'email': _email,
           'password': password,
@@ -132,12 +132,12 @@ class SignupNotifier extends _$SignupNotifier {
       if (checklocaldb.statusCode == 200 ||
           checklocaldb.data['status'] == 200) {
         // save fcm token to backend
-        // print('checklocaldb');
-        // print(checklocaldb);
-        // print('checklocaldb.data');
-        // print(checklocaldb.data);
-        // print("checklocaldb.data['data']['token']['access']");
-        // print(checklocaldb.data['data']['token']['access']);
+        print('checklocaldb');
+        print(checklocaldb);
+        print('checklocaldb.data');
+        print(checklocaldb.data);
+        print("checklocaldb.data['data']['token']['access']");
+        print(checklocaldb.data['data']['token']['access']);
 
         // ✅ Save locally
         final localData = checklocaldb.data['data'];

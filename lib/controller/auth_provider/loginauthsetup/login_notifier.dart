@@ -92,25 +92,20 @@ class LoginNotifier extends _$LoginNotifier {
 
       // Check local backend (Django)
       final checklocaldb = await dio.post(
-        'http://127.0.0.1:8000/userlogincheck',
+        'https://maxplug.sharpshopper.ng/userlogincheck',
         data: {'email': email, 'password': password, 'fullname': name},
       );
 
       if (checklocaldb.statusCode == 200 ||
           checklocaldb.data['status'] == 200) {
         // save fcm token to backend
-        final customToken = checklocaldb.data['data']['firebase_custom_token'];
-        print('customToken');
-        print(customToken);
+        // final customToken = checklocaldb.data['data']['firebase_custom_token'];
+        // print('customToken');
+        // print(customToken);
 
         UserCredential userCredential = await FirebaseAuth.instance
             .signInWithEmailAndPassword(email: email, password: password);
         print('userCredential');
-        // UserCredential userCredential = await FirebaseAuth.instance
-        //     .signInWithCustomToken(customToken);
-        // print('userCredential');
-
-        // This print should now appear if the sign-in is successful.
         print(
           'SUCCESS: userCredential received! User UID: ${userCredential.user?.uid}',
         );
@@ -121,8 +116,8 @@ class LoginNotifier extends _$LoginNotifier {
         // print('FCM Token generated: $fcmToken');
 
         User firebaseUser = userCredential.user!;
-        print('firebaseUser');
-        print(firebaseUser);
+        // print('firebaseUser');
+        // print(firebaseUser);
 
         // ✅ Save user to Firestore
         await saveUserToFirestore(
@@ -134,8 +129,8 @@ class LoginNotifier extends _$LoginNotifier {
 
         // ✅ Save locally
         final localData = checklocaldb.data['data'];
-        print('localData');
-        print(localData);
+        // print('localData');
+        // print(localData);
         await storage.write(
           key: 'access_token',
           value: localData['token']['access'],
@@ -153,9 +148,10 @@ class LoginNotifier extends _$LoginNotifier {
         throw Exception('User not verified in local database.');
       }
     } on DioException catch (e) {
-      state = LoginError(
-        e.response?.data['message'] ?? 'A network or server error occurred.',
-      );
+      print('e');
+      print(e);
+      state = LoginError('A network error occured, kindly try again.');
+      return;
     } catch (e) {
       state = LoginError(
         e.toString().contains('Exception:')

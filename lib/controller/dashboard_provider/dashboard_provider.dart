@@ -49,6 +49,7 @@ final apiServiceProvider = Provider((ref) {
         final token = await storage.read(key: 'auth_token');
         // final token = await loginNotifier.getToken();
         if (token != null) {
+          print('token: $token');
           options.headers['Authorization'] = 'Bearer $token';
         }
         return handler.next(options);

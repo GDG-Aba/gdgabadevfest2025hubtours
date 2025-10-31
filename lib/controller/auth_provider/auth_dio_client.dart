@@ -49,7 +49,7 @@ class AuthInterceptor extends Interceptor {
       try {
         // 2. Attempt to refresh the token
         final refreshResponse = await dio.post(
-          'http://127.0.0.1:8000/api/token/refresh', // <-- UPDATE THIS URL
+          'https://maxplug.sharpshopper.ng/api/token/refresh', // <-- UPDATE THIS URL
           data: {'refresh': oldRefreshToken},
           options: Options(
             // Ensure the refresh request does NOT use this interceptor to avoid loops
@@ -77,7 +77,6 @@ class AuthInterceptor extends Interceptor {
       } on DioException catch (e) {
         // Refresh failed (e.g., refresh token is expired/invalid)
         print('Token refresh failed: ${e.response?.statusCode}');
-        // TODO: Optionally clear tokens and force user logout/re-login here
         await storage.delete(key: ACCESS_TOKEN_KEY);
         await storage.delete(key: REFRESH_TOKEN_KEY);
         return handler.reject(err); // Reject the original request error
@@ -95,7 +94,7 @@ class AuthInterceptor extends Interceptor {
 Dio authenticatedDio(AuthenticatedDioRef ref) {
   final dio = Dio(
     BaseOptions(
-      baseUrl: 'http://127.0.0.1:8000/',
+      baseUrl: 'https://maxplug.sharpshopper.ng/',
       connectTimeout: const Duration(seconds: 30),
       receiveTimeout: const Duration(seconds: 30),
       sendTimeout: const Duration(seconds: 30),

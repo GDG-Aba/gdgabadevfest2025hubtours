@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:maxplug/data/Chat_services/chat_services.dart';
 import 'package:maxplug/router/app_router.dart';
 import 'package:maxplug/router/route_constants.dart';
 import 'package:maxplug/utils/text.dart';
@@ -25,6 +26,8 @@ class HelpAndSupportScreen extends ConsumerStatefulWidget {
 
 class _HelpAndSupportScreenState extends ConsumerState<HelpAndSupportScreen> {
   // Check if current user is a support staff member
+  String? chatRoomId;
+
   bool get _isSupportStaff {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null || user.email == null) return false;
@@ -32,8 +35,36 @@ class _HelpAndSupportScreenState extends ConsumerState<HelpAndSupportScreen> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    _initializeChatRoom();
+  }
+
+  Future<void> _initializeChatRoom() async {
+    try {
+      final chatService = ref.read(chatServiceProvider);
+
+      // 2. GUARANTEE the parent chat document exists before trying to read messages.
+      final id = await chatService.getOrCreateSupportChatRoom();
+
+      if (mounted) {
+        setState(() {
+          chatRoomId = id;
+        });
+      }
+
+      // Optional: Manually mark messages as read AFTER the document is confirmed to exist
+      // await chatService._markMessagesAsRead(id, chatService._currentUserId);
+    } catch (e) {
+      // Handle the error (e.g., user not logged in, show error message)
+      print("Chat initialization error: $e");
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     // ref.invalidate(referralNotifierProvider);
+
     return Scaffold(
       appBar: const CustomAppbar(title: "Help and Support"),
       body: Padding(

@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -28,11 +31,11 @@ Future<bool> verificationStatusNotifier(Ref ref) async {
 
   try {
     final response = await dio.get(
-      'https://maxplug.sharpshopper.ng/api/checkverificationstatus',
+      'https://maxplug.sharpshopper.ng/checkverificationstatus',
     );
 
-    print('Verification API Response Data:');
-    print(response.data);
+    // print('Verification API Response Data:');
+    // print(response.data);
 
     // Check API verification status
     final apiVerified = response.data['verificationStatus'] == true;
@@ -122,7 +125,7 @@ class VerificationController extends _$VerificationController {
     try {
       final dio = ref.watch(authenticatedDioProvider);
       final response = await dio.get(
-        'https://maxplug.sharpshopper.ng/api/checkverificationstatus',
+        'https://maxplug.sharpshopper.ng/checkverificationstatus',
       );
 
       // print('Verification API Response Data:');
@@ -141,10 +144,10 @@ class VerificationController extends _$VerificationController {
         "nin": kycdetails['nin']?.toString() ?? '',
       };
 
-      print('upgradeBody: $upgradeBody');
+      // print('upgradeBody: $upgradeBody');
       final kycvalidationdio = ref.read(apiServiceProvider);
-      final token = await _storage.read(key: 'auth_token');
-      print('token: $token');
+      // final token = await _storage.read(key: 'auth_token');
+      // print('token: $token');
 
       final upgradeResponse = await kycvalidationdio.post(
         'https://maxplug.xyz/app/account/upgrade',
@@ -236,36 +239,69 @@ class VerificationController extends _$VerificationController {
     }
   }
 
+  // Helper: convert image URL to File
+  Future<File> _urlToFile(String imageUrl) async {
+    Dio dio = Dio();
+    final dir = await getTemporaryDirectory();
+    final fileName = imageUrl.split('/').last;
+    final filePath = '${dir.path}/$fileName';
+    await dio.download(imageUrl, filePath);
+    return File(filePath);
+  }
+
   Future<Map<String, dynamic>> submitLevelTwoVerification() async {
     try {
       final dio = ref.watch(authenticatedDioProvider);
       final kycvalidationdio = ref.read(apiServiceProvider);
+
       final response = await dio.get(
-        'https://maxplug.sharpshopper.ng/api/checkverificationstatus',
+        'https://maxplug.sharpshopper.ng/checkverificationstatus',
       );
 
       print('submitLevelTwoVerification CALLED');
-      print('Verification API Response Data:');
-      print(response.data);
-
       final kycdetails = response.data['kycDetails'];
-      final upgradeBody = {
-        "level": 2,
-        "proof_of_address": kycdetails['utilitybillimage']?.toString() ?? '',
-        "nin_slip": kycdetails['idcard']?.toString() ?? '',
-        "user_image": kycdetails['passportphotograph']?.toString() ?? '',
-      };
+      print('kycdetails: $kycdetails');
 
-      print('upgradeBody: $upgradeBody');
+      // ✅ Convert URLs to files
+      final proofOfAddressFile = await _urlToFile(
+        kycdetails['utilitybillimage']?.toString() ?? '',
+      );
+      final ninSlipFile = await _urlToFile(
+        kycdetails['idcard']?.toString() ?? '',
+      );
+      final userImageFile = await _urlToFile(
+        kycdetails['passportphotograph']?.toString() ?? '',
+      );
+
+      // ✅ Prepare multipart form data
+      final formData = FormData.fromMap({
+        "level": 2,
+        "proof_of_address": await MultipartFile.fromFile(
+          proofOfAddressFile.path,
+          filename: "proof_of_address.jpg",
+        ),
+        "nin_slip": await MultipartFile.fromFile(
+          ninSlipFile.path,
+          filename: "nin_slip.jpg",
+        ),
+        "user_image": await MultipartFile.fromFile(
+          userImageFile.path,
+          filename: "user_image.jpg",
+        ),
+      });
+
+      print('Submitting Level 2 upgrade with actual files...');
+      print(formData);
 
       final upgradeResponse = await kycvalidationdio.post(
         'https://maxplug.xyz/app/account/upgrade',
-        data: upgradeBody,
+        data: formData,
+        options: Options(headers: {"Content-Type": "multipart/form-data"}),
       );
 
       print('Upgrade API Response: $upgradeResponse');
 
-      // Check if response indicates success
+      // ✅ Handle success
       if (upgradeResponse.statusCode == 200 &&
           upgradeResponse.statusCode != 300) {
         await _storage.write(key: 'leveltwokycapproval', value: 'true');
@@ -277,75 +313,43 @@ class VerificationController extends _$VerificationController {
         };
 
         state = result;
-
-        // Invalidate verification status to refresh with new approval status
         ref.invalidate(verificationStatusNotifierProvider);
-
         return result;
       } else {
         await _storage.write(key: 'leveltwokycapproval', value: 'false');
         final errorMessage =
-            upgradeResponse.data?['message'] ?? 'NIN or BVN is invalid';
+            upgradeResponse.data?['message'] ?? 'Upload failed. Please retry.';
         await _storage.write(key: 'leveltwokycerror', value: errorMessage);
 
         final result = {'success': false, 'message': errorMessage};
-
         state = result;
-
-        // Invalidate verification status to refresh with new approval status
         ref.invalidate(verificationStatusNotifierProvider);
-
         return result;
       }
     } on DioException catch (e) {
       await _storage.write(key: 'leveltwokycapproval', value: 'false');
-
-      String errorMessage;
-      if (e.response?.data != null) {
-        if (e.response!.data is Map) {
-          errorMessage =
-              e.response!.data['message'] ??
-              e.response!.data['error'] ??
-              'An error occurred. Invalid NIN or BVN, please check and try again';
-        } else if (e.response!.data is String) {
-          errorMessage = e.response!.data;
-        } else {
-          errorMessage =
-              'An error occurred. Invalid NIN or BVN, please check and try again';
-        }
-      } else {
-        errorMessage =
-            'An error occurred. Invalid NIN or BVN, please check and try again';
-      }
-
+      final errorMessage =
+          e.response?.data.toString() ??
+          'An error occurred while uploading your files.';
       await _storage.write(key: 'leveltwokycerror', value: errorMessage);
       print('Level 2 Verification Error: $errorMessage');
-
       final result = {'success': false, 'message': errorMessage};
-
       state = result;
-
-      // Invalidate verification status to refresh with new approval status
       ref.invalidate(verificationStatusNotifierProvider);
-
       return result;
     } catch (e) {
       await _storage.write(key: 'leveltwokycapproval', value: 'false');
       final errorMessage =
-          'An error occurred. Invalid NIN or BVN, please check and try again';
+          'Unexpected error while submitting level 2 verification.';
       await _storage.write(key: 'leveltwokycerror', value: errorMessage);
-
       print('Unknown error in Level 2 verification: $e');
       final result = {'success': false, 'message': errorMessage};
-
       state = result;
-
-      // Invalidate verification status to refresh with new approval status
       ref.invalidate(verificationStatusNotifierProvider);
-
       return result;
     }
   }
+  //
 
   // Helper method to check current approval status
   Future<Map<String, bool>> getCurrentApprovalStatus() async {

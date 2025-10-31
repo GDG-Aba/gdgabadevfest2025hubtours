@@ -222,4 +222,24 @@ class ChatService {
 
     await batch.commit();
   }
+
+  Future<String> getOrCreateSupportChatRoom() async {
+    final currentUserId = _currentUserId;
+    final chatRoomId = getChatRoomId(currentUserId, SUPPORT_USER_ID);
+
+    // Check if chat room exists, if not create it
+    final doc = await _chatRoomsCollection.doc(chatRoomId).get();
+
+    if (!doc.exists) {
+      // Create the document if it doesn't exist
+      await _chatRoomsCollection.doc(chatRoomId).set({
+        'members': [currentUserId, SUPPORT_USER_ID],
+        'lastMessageText': 'Start of conversation',
+        'lastMessageTimestamp': Timestamp.now(),
+        'unreadCounts': {currentUserId: 0, SUPPORT_USER_ID: 0},
+      });
+    }
+
+    return chatRoomId;
+  }
 }
