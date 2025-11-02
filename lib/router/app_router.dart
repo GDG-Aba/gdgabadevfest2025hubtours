@@ -230,7 +230,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/$successScreen',
         name: successScreen,
-        builder: (context, state) => SuccessScreen(),
+        builder: (context, state) {
+          final response = state.extra as TransactionResponse;
+
+          return SuccessScreen(response: response);
+        },
       ),
 
       GoRoute(

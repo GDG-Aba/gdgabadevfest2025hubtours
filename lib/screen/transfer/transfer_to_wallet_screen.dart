@@ -2,21 +2,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:maxplug/constants/colors.dart';
+import 'package:maxplug/controller/notification_provider/notification_notifier.dart';
+import 'package:maxplug/controller/notification_provider/notification_state.dart';
+import 'package:maxplug/controller/wallettransfer_provider/wallettransfer_provider.dart';
 import 'package:maxplug/router/app_router.dart';
 import 'package:maxplug/router/route_constants.dart';
+import 'package:maxplug/utils/notification_tab.dart';
 import 'package:maxplug/utils/text.dart';
 import 'package:maxplug/widgets/app_button.dart';
 import 'package:maxplug/widgets/app_text_field.dart';
 
-class TransferToWallet extends StatefulWidget {
+class TransferToWallet extends ConsumerStatefulWidget {
   const TransferToWallet({super.key});
 
   @override
-  State<TransferToWallet> createState() => _TransferToWalletState();
+  ConsumerState<TransferToWallet> createState() => _TransferToWalletState();
 }
 
-class _TransferToWalletState extends State<TransferToWallet> {
-  final TextEditingController mobileController = TextEditingController();
+class _TransferToWalletState extends ConsumerState<TransferToWallet> {
+  final TextEditingController emailController = TextEditingController();
   final TextEditingController amountController = TextEditingController();
   final TextEditingController narrationController = TextEditingController();
 
@@ -32,6 +36,28 @@ class _TransferToWalletState extends State<TransferToWallet> {
     {"price": "₦20,000", "amount": 20000},
   ];
 
+  void invalidUserError() => {
+    ref
+        .read(notificationNotifierProvider.notifier)
+        .show(
+          NotificationData(
+            title: 'User Verification Error!',
+            message:
+                'User is not validated, kindly confirm the email address and try again',
+            color: Colors.red,
+            icon: Icons.error,
+          ),
+        ),
+  };
+
+  @override
+  void dispose() {
+    emailController.dispose();
+    amountController.dispose();
+    narrationController.dispose();
+    super.dispose();
+  }
+
   void _selectAmount(int index) {
     setState(() {
       selectedAmountIndex = index;
@@ -39,24 +65,208 @@ class _TransferToWalletState extends State<TransferToWallet> {
     });
   }
 
+  void _verifyUser() {
+    final email = emailController.text.trim();
+    if (email.isNotEmpty) {
+      ref.read(walletTransferProvider.notifier).verifyWalletUser(email);
+    }
+  }
+
+  Future<void> _handleTransfer() async {
+    final email = emailController.text.trim();
+    final amountText = amountController.text.trim();
+    final narration = narrationController.text.trim();
+
+    // Validation
+    if (email.isEmpty) {
+      _showError('Please enter recipient email address');
+      return;
+    }
+
+    if (amountText.isEmpty) {
+      _showError('Please enter amount');
+      return;
+    }
+
+    final amount = double.tryParse(amountText);
+    if (amount == null || amount <= 0) {
+      _showError('Please enter a valid amount');
+      return;
+    }
+
+    final transferState = ref.read(walletTransferProvider);
+    if (transferState.verifiedUser == null) {
+      _showError('Please enter a valid recepient.');
+      return;
+    }
+
+    // Show loading dialog
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder:
+          (context) => Center(
+            child: Card(
+              margin: EdgeInsets.symmetric(horizontal: 40.w),
+              child: Padding(
+                padding: EdgeInsets.all(24.w),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(color: primary),
+                    SizedBox(height: 16.h),
+                    AppText.body('Processing transfer...', fontSize: 14.sp),
+                  ],
+                ),
+              ),
+            ),
+          ),
+    );
+
+    // Perform transfer
+    final response = await ref
+        .read(walletTransferProvider.notifier)
+        .transferToWallet(
+          recipientEmail: email,
+          amount: amount,
+          narration: narration.isEmpty ? null : narration,
+        );
+
+    // Close loading dialog
+    if (mounted) Navigator.pop(context);
+
+    // Handle response
+    if (response.status == 'success') {
+      // Navigate to success screen
+      ref.read(routerProvider).pushNamed(successScreen, extra: response);
+    } else {
+      // Show error
+      _showError(response.message);
+    }
+  }
+
+  void _showError(String message) {
+    if (!mounted) return;
+    ref
+        .read(notificationNotifierProvider.notifier)
+        .show(
+          NotificationData(
+            title: 'Error!',
+            message: message,
+            color: Colors.red,
+            icon: Icons.error,
+          ),
+        );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Consumer(
-      builder: (_, ref, __) {
-        return SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
+    final transferState = ref.watch(walletTransferProvider);
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Stack(
+        children: [
+          Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(height: 10),
-              AppText.body("Mobile number", fontSize: 15.sp),
+              AppText.body("Receiver's Email Address", fontSize: 15.sp),
               SizedBox(height: 8),
               AppTextField2(
-                controller: mobileController,
-                keyboardType: TextInputType.phone,
-                hint: "Mobile Number",
+                controller: emailController,
+                keyboardType: TextInputType.emailAddress,
+                hint: "Enter Email Address",
+                onChanged: (value) {
+                  // Auto-verify when user stops typing (debounced)
+                  if (value.contains('@') && value.length > 5) {
+                    Future.delayed(Duration(milliseconds: 800), () {
+                      if (emailController.text == value) {
+                        _verifyUser();
+                      }
+                    });
+                  }
+                },
               ),
+
+              // Verification status/error
+              if (transferState.isVerifying)
+                Padding(
+                  padding: EdgeInsets.only(top: 8.h),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: primary,
+                        ),
+                      ),
+                      SizedBox(width: 8.w),
+                      AppText.body(
+                        'Verifying user...',
+                        fontSize: 12.sp,
+                        color: Colors.grey,
+                      ),
+                    ],
+                  ),
+                ),
+
+              if (transferState.verificationError != null &&
+                  !transferState.isVerifying)
+                Padding(
+                  padding: EdgeInsets.only(top: 8.h),
+                  child: Row(
+                    children: [
+                      Icon(Icons.error_outline, color: Colors.red, size: 16),
+                      SizedBox(width: 8.w),
+                      Expanded(
+                        child: AppText.body(
+                          transferState.verificationError!,
+                          fontSize: 12.sp,
+                          color: Colors.red,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
               const SizedBox(height: 10),
+
+              // Display verified user info
+              if (transferState.verifiedUser != null)
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 12,
+                      horizontal: 16,
+                    ),
+                    margin: EdgeInsets.only(bottom: 16.h),
+                    decoration: BoxDecoration(
+                      color: lightGreen,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Column(
+                      children: [
+                        AppText.body(
+                          transferState.verifiedUser!.fullName.toUpperCase(),
+                          fontSize: 14.sp,
+                          fontWeight: FontWeight.w700,
+                          color: black,
+                        ),
+                        SizedBox(height: 4.h),
+                        AppText.body(
+                          transferState.verifiedUser!.phoneNumber,
+                          fontSize: 12.sp,
+                          fontWeight: FontWeight.w500,
+                          color: black.withOpacity(0.7),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
               Row(
                 mainAxisAlignment: MainAxisAlignment.start,
                 children: [
@@ -80,24 +290,6 @@ class _TransferToWalletState extends State<TransferToWallet> {
                 ],
               ),
 
-              Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 8,
-                    horizontal: 12,
-                  ),
-                  decoration: BoxDecoration(
-                    color: lightGreen,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: AppText.body(
-                    "HUSSAIN ZUBIR ABUBAKAR",
-                    fontSize: 12.sp,
-                    fontWeight: FontWeight.w700,
-                    color: black,
-                  ),
-                ),
-              ),
               const SizedBox(height: 16),
 
               GridView.builder(
@@ -148,36 +340,46 @@ class _TransferToWalletState extends State<TransferToWallet> {
                   );
                 },
               ),
+
               const SizedBox(height: 16),
               AppText.body("Amount", fontSize: 15.sp),
               SizedBox(height: 8),
               AppTextField2(
                 controller: amountController,
-                keyboardType: TextInputType.phone,
+                keyboardType: TextInputType.number,
                 hint: "Enter Amount",
               ),
-              const SizedBox(height: 16),
 
-              AppText.body("Narration", fontSize: 15.sp),
+              const SizedBox(height: 16),
+              AppText.body("Narration (Optional)", fontSize: 15.sp),
               SizedBox(height: 8),
               AppTextField2(
                 controller: narrationController,
                 keyboardType: TextInputType.text,
-                hint: "Narration",
+                hint: "Add a note",
               ),
+
               const SizedBox(height: 24),
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: 20),
                 child: AppButton.primary(
-                  title: "Continue",
-                  onTap:
-                      () => ref.read(routerProvider).pushNamed(successScreen),
+                  title:
+                      transferState.isTransferring
+                          ? "Processing..."
+                          : "Continue",
+                  onTap: _handleTransfer,
+                  // onTap:
+                  //     transferState.isTransferring ||
+                  //             transferState.verifiedUser == null
+                  //         ? invalidUserError
+                  //         : _handleTransfer,
                 ),
               ),
             ],
           ),
-        );
-      },
+          const NotificationTab(),
+        ],
+      ),
     );
   }
 }

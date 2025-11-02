@@ -46,8 +46,8 @@ final apiServiceProvider = Provider((ref) {
   dio.interceptors.add(
     InterceptorsWrapper(
       onRequest: (options, handler) async {
+        print('INTERCEPTOR CALLED TO ADD TOKEN TO HEADER');
         final token = await storage.read(key: 'auth_token');
-        // final token = await loginNotifier.getToken();
         if (token != null) {
           print('token: $token');
           options.headers['Authorization'] = 'Bearer $token';

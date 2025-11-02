@@ -9,6 +9,7 @@ part 'fund_wallet_provider.g.dart';
 
 const String getAccountDetailsUrl =
     'https://maxplug.xyz/app/get-account-details';
+const String createStaticAccount = 'https://maxplug.xyz/app/generate/account';
 
 @Riverpod()
 class AccountDetailsNotifier extends _$AccountDetailsNotifier {
@@ -18,10 +19,8 @@ class AccountDetailsNotifier extends _$AccountDetailsNotifier {
     final storage = ref.read(secureStorageProvider);
 
     try {
-      final token = await storage.read(key: 'auth_token');
-      final response = await dio.get(getAccountDetailsUrl);
-      print('token');
-      print(token);
+      // final token = await storage.read(key: 'auth_token');
+      final response = await dio.post(createStaticAccount);
       print('Account Details API Response:');
       print(response.data);
 
