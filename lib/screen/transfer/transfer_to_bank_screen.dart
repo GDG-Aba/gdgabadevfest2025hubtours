@@ -4,10 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:maxplug/constants/colors.dart';
+import 'package:maxplug/controller/notification_provider/notification_notifier.dart';
+import 'package:maxplug/controller/notification_provider/notification_state.dart';
 import 'package:maxplug/controller/transfer_provider/transfer_provider.dart';
 import 'package:maxplug/router/app_router.dart';
 import 'package:maxplug/router/route_constants.dart';
 import 'package:maxplug/screen/transfer/widgets/bank_selection_sheet.dart';
+import 'package:maxplug/utils/notification_tab.dart';
 import 'package:maxplug/utils/text.dart';
 import 'package:maxplug/widgets/app_button.dart';
 import 'package:maxplug/widgets/app_text_field.dart';
@@ -176,22 +179,30 @@ class _TransferToBankState extends ConsumerState<TransferToBank> {
     // 2. Handle loading, error, or data state
     if (bankListAsync.isLoading) {
       // Optionally show a quick loading dialog or snackbar
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: AppText.body("Loading banks..."),
-          duration: Duration(seconds: 1),
-        ),
-      );
+      ref
+          .read(notificationNotifierProvider.notifier)
+          .show(
+            NotificationData(
+              title: "Loading",
+              message: "Loading banks...",
+              color: Colors.yellowAccent,
+              icon: Icons.refresh,
+            ),
+          );
       return;
     }
 
     if (bankListAsync.hasError) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: AppText.body("Error loading banks: ${bankListAsync.error}"),
-          backgroundColor: Colors.red,
-        ),
-      );
+      ref
+          .read(notificationNotifierProvider.notifier)
+          .show(
+            NotificationData(
+              title: "Error!",
+              message: "Error loading banks: ${bankListAsync.error}",
+              color: Colors.red,
+              icon: Icons.error,
+            ),
+          );
       return;
     }
 
@@ -236,25 +247,32 @@ class _TransferToBankState extends ConsumerState<TransferToBank> {
         bankName == null ||
         amountText.isEmpty ||
         accountNumber.length != 10) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: AppText.body(
-            "Please select a bank, enter a 10-digit account number, and verify the account name.",
-          ),
-          backgroundColor: Colors.orange,
-        ),
-      );
+      ref
+          .read(notificationNotifierProvider.notifier)
+          .show(
+            NotificationData(
+              title: "Error!",
+              message:
+                  "Please select a bank, enter a 10-digit account number, and verify the account name.",
+              color: Colors.red,
+              icon: Icons.error,
+            ),
+          );
       return;
     }
 
     final amount = double.tryParse(amountText);
     if (amount == null || amount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: AppText.body("Please enter a valid amount."),
-          backgroundColor: Colors.orange,
-        ),
-      );
+      ref
+          .read(notificationNotifierProvider.notifier)
+          .show(
+            NotificationData(
+              title: "Error!",
+              message: "Please enter a valid amount.",
+              color: Colors.red,
+              icon: Icons.error,
+            ),
+          );
       return;
     }
 
@@ -277,12 +295,16 @@ class _TransferToBankState extends ConsumerState<TransferToBank> {
           );
     } else {
       // Navigate to a failure screen or show a persistent error dialog
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: AppText.body("Transfer Failed: ${response.message}"),
-          backgroundColor: Colors.red,
-        ),
-      );
+      ref
+          .read(notificationNotifierProvider.notifier)
+          .show(
+            NotificationData(
+              title: "Error!",
+              message: "Transfer Failed: ${response.message}",
+              color: Colors.red,
+              icon: Icons.error,
+            ),
+          );
     }
   }
 
@@ -306,180 +328,194 @@ class _TransferToBankState extends ConsumerState<TransferToBank> {
 
     // Determine if the Bank Selection Button should be enabled
     final isBankSelectionEnabled = !isBankListLoading && !isTransferring;
+    // const NotificationTab(),
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(height: 10),
-          AppText.body("Account number", fontSize: 15.sp),
-          SizedBox(height: 8),
-          AppTextField2(
-            controller: accountController,
-            keyboardType: TextInputType.number, // Changed to number
-            hint: "Account Number (10 digits)",
-            // Listen to account number changes for verification
-            onChanged: (value) {
-              if (value.length == 10) {
-                _startVerificationDebounce();
-              } else {
-                // Clear state immediately if length changes from 10
-                if (value.length < 10 &&
-                    transferState.verifiedAccountName != null) {
-                  ref.read(transferProvider.notifier).resetState();
-                }
-              }
-            },
-          ),
-          const SizedBox(height: 16),
-
-          // Bank selection using reusable component
-          AppText.body("Bank", fontSize: 15.sp),
-          SizedBox(height: 8),
-          BankSelectionButton(
-            selectedBank: selectedBank?.name,
-            onTap: _showBankSelection,
-            placeholder: isBankListLoading ? "Loading banks..." : "Select Bank",
-            isEnabled: isBankSelectionEnabled,
-          ),
-          const SizedBox(height: 16),
-
-          // Account name display/status
-          if (transferState.isVerifying)
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                    SizedBox(width: 8),
-                    AppText.body("Verifying account...", fontSize: 12.sp),
-                  ],
-                ),
+    return Stack(
+      children: [
+        SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(height: 10),
+              AppText.body("Account number", fontSize: 15.sp),
+              SizedBox(height: 8),
+              AppTextField2(
+                controller: accountController,
+                keyboardType: TextInputType.number, // Changed to number
+                hint: "Account Number (10 digits)",
+                // Listen to account number changes for verification
+                onChanged: (value) {
+                  if (value.length == 10) {
+                    _startVerificationDebounce();
+                  } else {
+                    // Clear state immediately if length changes from 10
+                    if (value.length < 10 &&
+                        transferState.verifiedAccountName != null) {
+                      ref.read(transferProvider.notifier).resetState();
+                    }
+                  }
+                },
               ),
-            ),
+              const SizedBox(height: 16),
 
-          if (isVerified)
-            Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 8,
-                  horizontal: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: lightGreen,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: AppText.body(
-                  transferState.verifiedAccountName!,
-                  fontSize: 12.sp,
-                  fontWeight: FontWeight.w700,
-                  color: black,
-                ),
+              // Bank selection using reusable component
+              AppText.body("Bank", fontSize: 15.sp),
+              SizedBox(height: 8),
+              BankSelectionButton(
+                selectedBank: selectedBank?.name,
+                onTap: _showBankSelection,
+                placeholder:
+                    isBankListLoading ? "Loading banks..." : "Select Bank",
+                isEnabled: isBankSelectionEnabled,
               ),
-            ),
+              const SizedBox(height: 16),
 
-          if (isVerificationFailed)
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    AppText.body(
-                      transferState.verificationError!,
-                      fontSize: 12.sp,
-                      color: Colors.red,
-                    ),
-                    SizedBox(width: 8),
-                    GestureDetector(
-                      onTap: _verifyAccount,
-                      child: Icon(Icons.refresh, color: Colors.red, size: 20),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-          if (isVerified || isVerificationFailed) const SizedBox(height: 16),
-
-          // Quick amounts grid
-          AppText.body("Quick Amount", fontSize: 15.sp),
-          SizedBox(height: 12),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: quickAmounts.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 1.5,
-            ),
-            itemBuilder: (context, index) {
-              final bool isSelected = selectedAmountIndex == index;
-              return GestureDetector(
-                onTap: () => _selectAmount(index),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color:
-                        isSelected
-                            ? secondaryLight.withOpacity(.1)
-                            : Colors.grey[300],
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color:
-                          isSelected
-                              ? secondary.withOpacity(0.5)
-                              : Colors.transparent,
-                      width: 2,
-                    ),
-                  ),
-                  child: Center(
-                    child: Column(
+              // Account name display/status
+              if (transferState.isVerifying)
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(8.0),
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        AppText.amount(
-                          quickAmounts[index]["price"],
-                          color: isSelected ? primary : black,
-                          fontWeight:
-                              isSelected ? FontWeight.w600 : FontWeight.normal,
+                        const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        SizedBox(width: 8),
+                        AppText.body("Verifying account...", fontSize: 12.sp),
+                      ],
+                    ),
+                  ),
+                ),
+
+              if (isVerified)
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 8,
+                      horizontal: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: lightGreen,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: AppText.body(
+                      transferState.verifiedAccountName!,
+                      fontSize: 12.sp,
+                      fontWeight: FontWeight.w700,
+                      color: black,
+                    ),
+                  ),
+                ),
+
+              if (isVerificationFailed)
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(8.0),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        AppText.body(
+                          transferState.verificationError!,
+                          fontSize: 12.sp,
+                          color: Colors.red,
+                        ),
+                        SizedBox(width: 8),
+                        GestureDetector(
+                          onTap: _verifyAccount,
+                          child: Icon(
+                            Icons.refresh,
+                            color: Colors.red,
+                            size: 20,
+                          ),
                         ),
                       ],
                     ),
                   ),
                 ),
-              );
-            },
-          ),
-          const SizedBox(height: 16),
 
-          AppText.body("Amount", fontSize: 15.sp),
-          SizedBox(height: 8),
-          AppTextField2(
-            controller: amountController,
-            keyboardType: TextInputType.number, // Changed to number
-            hint: "Enter Amount",
-          ),
-          const SizedBox(height: 24),
+              if (isVerified || isVerificationFailed)
+                const SizedBox(height: 16),
 
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 20),
-            child: AppButton.primary(
-              title: isTransferring ? "Processing..." : "Continue",
-              // Only enable if the account is verified and not currently transferring
-              onTap: isVerified && !isTransferring ? _handleTransfer : null,
-            ),
+              // Quick amounts grid
+              AppText.body("Quick Amount", fontSize: 15.sp),
+              SizedBox(height: 12),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: quickAmounts.length,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  childAspectRatio: 1.5,
+                ),
+                itemBuilder: (context, index) {
+                  final bool isSelected = selectedAmountIndex == index;
+                  return GestureDetector(
+                    onTap: () => _selectAmount(index),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color:
+                            isSelected
+                                ? secondaryLight.withOpacity(.1)
+                                : Colors.grey[300],
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color:
+                              isSelected
+                                  ? secondary.withOpacity(0.5)
+                                  : Colors.transparent,
+                          width: 2,
+                        ),
+                      ),
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AppText.amount(
+                              quickAmounts[index]["price"],
+                              color: isSelected ? primary : black,
+                              fontWeight:
+                                  isSelected
+                                      ? FontWeight.w600
+                                      : FontWeight.normal,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 16),
+
+              AppText.body("Amount", fontSize: 15.sp),
+              SizedBox(height: 8),
+              AppTextField2(
+                controller: amountController,
+                keyboardType: TextInputType.number, // Changed to number
+                hint: "Enter Amount",
+              ),
+              const SizedBox(height: 24),
+
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 20),
+                child: AppButton.primary(
+                  title: isTransferring ? "Processing..." : "Continue",
+                  // Only enable if the account is verified and not currently transferring
+                  onTap: isVerified && !isTransferring ? _handleTransfer : null,
+                ),
+              ),
+              SizedBox(height: 20),
+            ],
           ),
-          SizedBox(height: 20),
-        ],
-      ),
+        ),
+        const NotificationTab(),
+      ],
     );
   }
 }

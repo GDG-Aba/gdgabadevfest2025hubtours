@@ -15,7 +15,6 @@ import 'package:maxplug/screen/card/widgets/currency_toggle.dart';
 import 'package:maxplug/screen/card/widgets/transactions_list.dart';
 import 'package:maxplug/utils/notification_tab.dart';
 import 'package:maxplug/utils/text.dart';
-import 'package:maxplug/widgets/app_button.dart';
 
 // Changed from StatefulWidget to ConsumerStatefulWidget
 class CardsScreen extends ConsumerStatefulWidget {

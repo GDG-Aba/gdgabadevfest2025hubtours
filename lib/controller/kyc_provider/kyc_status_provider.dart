@@ -131,7 +131,7 @@ class KycStatusNotifier extends _$KycStatusNotifier {
 
     try {
       final response = await dio.get(fetchKycPath);
-      print('response');
+      print('KYC response');
       print(response);
 
       return KycStatusModel.fromJson(response.data);

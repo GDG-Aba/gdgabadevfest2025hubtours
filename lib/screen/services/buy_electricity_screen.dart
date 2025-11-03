@@ -27,6 +27,13 @@ class _BuyElectricityScreenState extends ConsumerState<BuyElectricityScreen> {
   final TextEditingController meterController = TextEditingController();
   final TextEditingController amountController = TextEditingController();
 
+  @override
+  void dispose() {
+    meterController.dispose();
+    amountController.dispose();
+    super.dispose();
+  }
+
   void _showProviderSelection() async {
     final result = await ElectricityProviderSelection.show(
       context: context,
@@ -67,7 +74,7 @@ class _BuyElectricityScreenState extends ConsumerState<BuyElectricityScreen> {
           .read(notificationNotifierProvider.notifier)
           .show(
             NotificationData(
-              title: 'Error!',
+              title: 'Error! ⚠️',
               message:
                   "Please select a provider, service type, enter meter number and amount.",
               color: Colors.red,
@@ -82,13 +89,13 @@ class _BuyElectricityScreenState extends ConsumerState<BuyElectricityScreen> {
       context: context,
       barrierDismissible: false,
       builder: (context) {
-        return const AlertDialog(
+        return AlertDialog(
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               CircularProgressIndicator(),
               SizedBox(height: 16),
-              Text("Processing your request..."),
+              Text("Processing request..."),
             ],
           ),
         );
@@ -107,19 +114,23 @@ class _BuyElectricityScreenState extends ConsumerState<BuyElectricityScreen> {
         meterNumber: meterController.text.trim(),
       );
 
-      // Optional: Check the verification response for a success status
+      // Dismiss loading dialog if meter verification fails
       if (verifyResponse['status'] != 'success') {
+        // Dismiss the loading dialog
+        Navigator.pop(context);
+
         ref
             .read(notificationNotifierProvider.notifier)
             .show(
               NotificationData(
-                title: 'Error!',
+                title: 'Verification Failed ❌',
                 message:
                     verifyResponse['message'] ?? 'Meter verification failed',
                 color: Colors.red,
                 icon: Icons.error,
               ),
             );
+        // Throw an exception to stop further execution if verification fails
         throw Exception(
           verifyResponse['message'] ?? 'Meter verification failed.',
         );
@@ -145,7 +156,7 @@ class _BuyElectricityScreenState extends ConsumerState<BuyElectricityScreen> {
         context: context,
         builder:
             (context) => AlertDialog(
-              title: const Text("Purchase Result"),
+              title: const Text("Purchase Result ✅"),
               content: Text(
                 processResponse['message'] ??
                     "Electricity purchase successful!",
@@ -159,22 +170,54 @@ class _BuyElectricityScreenState extends ConsumerState<BuyElectricityScreen> {
             ),
       );
     } on DioException catch (e) {
+      // Dismiss the loading dialog
       Navigator.pop(context);
-      String errorMessage = "An unknown network error occurred.";
-      if (e.response != null) {
-        print(e.response);
-        ref
-            .read(notificationNotifierProvider.notifier)
-            .show(
-              NotificationData(
-                title: 'Error!',
-                message: e.response!.data['message'] ?? errorMessage,
-                color: Colors.red,
-                icon: Icons.error,
-              ),
-            );
-        // errorMessage = e.response!.data['message'] ?? errorMessage;
+
+      String errorMessage =
+          "An unknown network error occurred. Please check your connection.";
+
+      if (e.response != null && e.response!.data is Map) {
+        final Map<String, dynamic> responseData = e.response!.data;
+
+        // Try to get the main message field
+        if (responseData.containsKey('message') &&
+            responseData['message'] is String) {
+          errorMessage = responseData['message'];
+        }
+
+        // Check for specific 'errors' dictionary (for validation failures)
+        if (responseData.containsKey('errors') &&
+            responseData['errors'] is Map) {
+          final Map<String, dynamic> errors = responseData['errors'];
+
+          // Combine specific field error messages
+          if (errors.isNotEmpty) {
+            final List<String> errorMessages = [];
+            errors.forEach((key, value) {
+              if (value is List && value.isNotEmpty) {
+                // Format: FIELD_NAME: Error message
+                errorMessages.add("${key.toUpperCase()}: ${value.join(' ')}");
+              }
+            });
+
+            // If we have specific field errors, use them.
+            if (errorMessages.isNotEmpty) {
+              // Prepend the main message if it's descriptive (e.g., "Validation failed")
+              if (responseData['message'] != null &&
+                  responseData['message'].toString().toLowerCase().contains(
+                    'validation',
+                  )) {
+                errorMessage =
+                    "${responseData['message']}\n${errorMessages.join('\n')}";
+              } else {
+                errorMessage = errorMessages.join('\n');
+              }
+            }
+          }
+        }
       }
+
+      // Show the extracted error message
       ref
           .read(notificationNotifierProvider.notifier)
           .show(
@@ -186,15 +229,17 @@ class _BuyElectricityScreenState extends ConsumerState<BuyElectricityScreen> {
             ),
           );
     } catch (e) {
+      // Dismiss the loading dialog
       Navigator.pop(context);
+
+      // Handle non-Dio, general exceptions (like the one thrown if verification fails)
       print(e.toString());
       ref
           .read(notificationNotifierProvider.notifier)
           .show(
             NotificationData(
               title: 'Error!',
-              message: 'An erro occured while verifying your meter number.',
-              // message: e.toString(),
+              message: 'An unexpected error occurred: ${e.toString()}',
               color: Colors.red,
               icon: Icons.error,
             ),
@@ -206,7 +251,7 @@ class _BuyElectricityScreenState extends ConsumerState<BuyElectricityScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: scaffoldBackgroundColor,
-      appBar: CustomAppbar(title: "Electricity"),
+      appBar: const CustomAppbar(title: "Electricity"),
       body: Stack(
         children: [
           Padding(
@@ -251,7 +296,7 @@ class _BuyElectricityScreenState extends ConsumerState<BuyElectricityScreen> {
                   ),
                   SizedBox(height: 20.h),
 
-                  // Meter Number Input
+                  // Amount Input
                   AppText.body(
                     "Amount",
                     fontSize: 15.sp,
@@ -326,7 +371,7 @@ class _BuyElectricityScreenState extends ConsumerState<BuyElectricityScreen> {
                             const SizedBox(height: 4),
                             Row(
                               children: [
-                                Icon(
+                                const Icon(
                                   Icons.electric_meter,
                                   color: secondary,
                                   size: 16,
@@ -351,6 +396,7 @@ class _BuyElectricityScreenState extends ConsumerState<BuyElectricityScreen> {
                       onTap: _handleContinue,
                     ),
                   ),
+                  SizedBox(height: 40.h),
                 ],
               ),
             ),
@@ -360,10 +406,9 @@ class _BuyElectricityScreenState extends ConsumerState<BuyElectricityScreen> {
       ),
     );
   }
-
-  @override
-  void dispose() {
-    meterController.dispose();
-    super.dispose();
-  }
 }
+
+// NOTE: The ElectricitySelectionButton, ElectricityProvider, and ServiceType 
+// classes are assumed to be defined in your project elsewhere (e.g., in 
+// 'package:maxplug/screen/services/widget/electricity_selection_sheets.dart').
+// They are not included here as they were not part of the required change.

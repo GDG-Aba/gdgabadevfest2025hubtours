@@ -762,17 +762,17 @@ class _KycScreenState extends ConsumerState<KycScreen> {
                         : TextInputType.streetAddress,
                 onChanged: (value) {
                   setDialogState(() {
-                    isFieldFilled = value?.trim().isNotEmpty == true;
+                    isFieldFilled = value.trim().isNotEmpty == true;
                   });
                 },
               ),
               actions: <Widget>[
                 TextButton(
-                  child: AppText.body('Cancel', color: black),
                   onPressed:
                       localLoading
                           ? null
                           : () => Navigator.of(dialogContext).pop(),
+                  child: AppText.body('Cancel', color: black),
                 ),
                 ElevatedButton(
                   onPressed:

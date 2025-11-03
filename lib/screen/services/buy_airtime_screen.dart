@@ -351,21 +351,6 @@ class _BuyAirtimeScreenState extends ConsumerState<BuyAirtimeScreen> {
                           return;
                         }
 
-                        if (amountController.text.trim().isEmpty ||
-                            int.tryParse(amountController.text) == null) {
-                          ref
-                              .read(notificationNotifierProvider.notifier)
-                              .show(
-                                NotificationData(
-                                  title: 'Error!',
-                                  message: "Please enter a valid amount.",
-                                  color: Colors.red,
-                                  icon: Icons.error,
-                                ),
-                              );
-                          return;
-                        }
-
                         // Get the networks data synchronously
                         final networksData =
                             ref.read(getNetworksProvider).asData?.value;
@@ -377,81 +362,76 @@ class _BuyAirtimeScreenState extends ConsumerState<BuyAirtimeScreen> {
                             [];
 
                         if (airtimeNetworks.isEmpty) {
-                          // Fallback to hard-coded network data if the provider's data is null or empty.
-                          // This is for the case where the API call fails.
-                          // ref
-                          //     .read(notificationNotifierProvider.notifier)
-                          //     .show(
-                          //       NotificationData(
-                          //         title: 'Error!',
-                          //         message:
-                          //             "Network data is not available. Using local data.",
-                          //         color:
-                          //             Colors
-                          //                 .orange, // Use a different color to indicate a warning
-                          //         icon: Icons.warning,
-                          //       ),
-                          //     );
+                          ref
+                              .read(notificationNotifierProvider.notifier)
+                              .show(
+                                NotificationData(
+                                  title: 'Error!',
+                                  message: "Please select a network.",
+                                  color: Colors.red,
+                                  icon: Icons.error,
+                                ),
+                              );
+                          return;
+                        }
 
-                          String? pin = await PinKeypad.show(
-                            context,
-                            title: 'Secure Access',
-                            subtitle:
-                                'Please enter your 4-digit PIN to continue',
-                            accentColor: primary,
-                          );
+                        String? pin = await PinKeypad.show(
+                          context,
+                          title: 'Secure Access',
+                          subtitle: 'Please enter your 4-digit PIN to continue',
+                          accentColor: primary,
+                        );
 
-                          // Check if a PIN was entered. If not, the user likely canceled.
-                          if (pin != null && pin.isNotEmpty) {
-                            print('pin');
-                            print(pin);
+                        // Check if a PIN was entered. If not, the user likely canceled.
+                        if (pin != null && pin.isNotEmpty) {
+                          print('pin');
+                          print(pin);
 
-                            if (selectedNetwork == 0) {
-                              setState(() {
-                                selectedNetworkName = 'MTN';
-                              });
-                            } else if (selectedNetwork == 1) {
-                              setState(() {
-                                selectedNetworkName = 'Airtel';
-                              });
-                            } else if (selectedNetwork == 2) {
-                              setState(() {
-                                selectedNetworkName = 'Glo';
-                              });
-                            } else if (selectedNetwork == 3) {
-                              setState(() {
-                                selectedNetworkName = '9mobile';
-                              });
-                            }
-
-                            // Construct the full request body including the PIN
-                            final requestBody = {
-                              "network": selectedNetworkName,
-                              "type": "VTU",
-                              "amount": int.parse(amountController.text),
-                              "phone": phoneController.text,
-                              "service": "airtime",
-                              "pin": int.tryParse(pin),
-                            };
-
-                            // Now you can call your API service with the request body
-                            ref
-                                .read(purchaseNotifierProvider.notifier)
-                                .processTransaction(requestBody);
-                          } else {
-                            ref
-                                .read(notificationNotifierProvider.notifier)
-                                .show(
-                                  NotificationData(
-                                    title: 'Error!',
-                                    message:
-                                        "PIN not entered. Transaction aborted.",
-                                    color: Colors.red,
-                                    icon: Icons.error,
-                                  ),
-                                );
-                            print("PIN not entered. Transaction aborted.");
+                          if (selectedNetwork == 0) {
+                            setState(() {
+                              selectedNetworkName = 'MTN';
+                            });
+                          } else if (selectedNetwork == 1) {
+                            setState(() {
+                              selectedNetworkName = 'Airtel';
+                            });
+                          } else if (selectedNetwork == 2) {
+                            setState(() {
+                              selectedNetworkName = 'Glo';
+                            });
+                          } else if (selectedNetwork == 3) {
+                            setState(() {
+                              selectedNetworkName = '9mobile';
+                            });
                           }
+
+                          // Construct the full request body including the PIN
+                          final requestBody = {
+                            "network": selectedNetworkName,
+                            "type": "VTU",
+                            "amount": int.parse(amountController.text),
+                            "phone": phoneController.text,
+                            "service": "airtime",
+                            "pin": pin,
+                          };
+
+                          // Now you can call your API service with the request body
+                          ref
+                              .read(purchaseNotifierProvider.notifier)
+                              .processTransaction(requestBody);
+                        } else {
+                          ref
+                              .read(notificationNotifierProvider.notifier)
+                              .show(
+                                NotificationData(
+                                  title: 'Error!',
+                                  message:
+                                      "PIN not entered. Transaction aborted.",
+                                  color: Colors.red,
+                                  icon: Icons.error,
+                                ),
+                              );
+                          print("PIN not entered. Transaction aborted.");
                         }
                       },
                     ),

@@ -2,11 +2,12 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:dio/dio.dart';
 import 'package:maxplug/constants/colors.dart';
-import 'package:maxplug/controller/dashboard_provider/dashboard_provider.dart';
+import 'package:maxplug/controller/card_provider/card_creation_provider.dart';
 import 'package:maxplug/controller/notification_provider/notification_notifier.dart';
 import 'package:maxplug/controller/notification_provider/notification_state.dart';
+import 'package:maxplug/router/app_router.dart';
+import 'package:maxplug/router/route_constants.dart';
 import 'package:maxplug/utils/amount_formatter.dart';
 import 'package:maxplug/utils/currency_formatter.dart';
 import 'package:maxplug/utils/notification_tab.dart';
@@ -14,7 +15,6 @@ import 'package:maxplug/utils/text.dart';
 import 'package:maxplug/widgets/app_button.dart';
 import 'package:maxplug/widgets/custom_appbar.dart';
 
-// Using ConsumerStatefulWidget to access Riverpod providers (like apiServiceProvider)
 class CardCreationScreen extends ConsumerStatefulWidget {
   const CardCreationScreen({super.key});
 
@@ -24,75 +24,55 @@ class CardCreationScreen extends ConsumerStatefulWidget {
 
 class _CardCreationScreenState extends ConsumerState<CardCreationScreen> {
   final TextEditingController _amountController = TextEditingController();
-  bool _isLoading = false;
 
-  // Card Creation State
-  String _selectedCardType = 'Dollar'; // Default card type
-  String _idCardPath = ''; // Actual path for ID Card file
-  String _utilityBillPath = ''; // Actual path for Utility Bill file
+  String _selectedCardType = 'Dollar';
+  String _idCardPath = '';
+  String _utilityBillPath = '';
 
-  // Available card types for selection
   final List<String> cardTypes = ['Dollar', 'Naira'];
 
   @override
   void initState() {
-    _amountController.addListener(() => setState(() {}));
     super.initState();
+    _amountController.addListener(() => setState(() {}));
+
+    // Fetch KYC documents when screen loads
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(cardCreationProvider.notifier).fetchKycDocuments();
+    });
   }
 
-  // Helper to calculate the amount displayed in the 'Total' section.
   double get calculatedTotalAmount {
     final amountText = _amountController.text.replaceAll(',', '');
     return double.tryParse(amountText) ?? 0.00;
   }
 
-  // Helper to get currency symbol based on selected card type
   String get currencySymbol {
     return _selectedCardType == "Naira" ? '₦' : '\$';
   }
 
-  // --- ACTUAL File Selection Logic using file_picker ---
   void _pickFile(Function(String) onPathSelected, String fileType) async {
-    if (_isLoading) return; // Prevent multiple taps
-
-    setState(() {
-      _isLoading = true;
-    });
+    final cardState = ref.read(cardCreationProvider);
+    if (cardState.isCreatingCard) return;
 
     try {
       final result = await FilePicker.platform.pickFiles(
-        // Allow common document and image types for KYC verification
         type: FileType.custom,
         allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
       );
 
-      // Check if a file was successfully picked
       if (result != null && result.files.single.path != null) {
         final path = result.files.single.path!;
-
         onPathSelected(path);
+
         ref
             .read(notificationNotifierProvider.notifier)
             .show(
               NotificationData(
                 title: 'File Selected',
-                // Display the file name for confirmation
-                message:
-                    '$fileType selected successfully: ${result.files.single.name}',
+                message: '$fileType selected: ${result.files.single.name}',
                 color: Colors.blue,
                 icon: Icons.upload_file,
-              ),
-            );
-      } else {
-        // User canceled the picker
-        ref
-            .read(notificationNotifierProvider.notifier)
-            .show(
-              NotificationData(
-                title: 'Selection Canceled',
-                message: 'No file selected for $fileType.',
-                color: Colors.orange,
-                icon: Icons.cancel,
               ),
             );
       }
@@ -107,16 +87,9 @@ class _CardCreationScreenState extends ConsumerState<CardCreationScreen> {
               icon: Icons.error,
             ),
           );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
     }
   }
 
-  /// Handles the Card Creation API call
   Future<void> _createCard() async {
     final amountText = _amountController.text.replaceAll(',', '');
     final amount = double.tryParse(amountText);
@@ -135,126 +108,69 @@ class _CardCreationScreenState extends ConsumerState<CardCreationScreen> {
       return;
     }
 
-    if (_idCardPath.isEmpty || _utilityBillPath.isEmpty) {
+    final cardState = ref.read(cardCreationProvider);
+    final hasKycDocs = cardState.kycDocuments?.hasRequiredDocuments ?? false;
+    final hasLocalDocs = _idCardPath.isNotEmpty && _utilityBillPath.isNotEmpty;
+
+    // Check if we have documents from either KYC or local selection
+    if (!hasKycDocs && !hasLocalDocs) {
       ref
           .read(notificationNotifierProvider.notifier)
           .show(
             NotificationData(
               title: 'Missing Documents',
-              message: "Please select both ID Card and Utility Bill.",
+              message: "Please complete your KYC or select documents.",
               color: Colors.red,
               icon: Icons.warning_amber,
             ),
           );
+
+      // Redirect to KYC screen after 2 seconds
+      await Future.delayed(Duration(seconds: 2));
+      if (mounted) {
+        ref.read(routerProvider).pushNamed(kycScreen);
+      }
       return;
     }
 
-    setState(() {
-      _isLoading = true;
-    });
+    // Create the card
+    final response = await ref
+        .read(cardCreationProvider.notifier)
+        .createVirtualCard(
+          cardType: _selectedCardType,
+          amount: amount,
+          localIdCardPath: hasKycDocs ? null : _idCardPath,
+          localUtilityBillPath: hasKycDocs ? null : _utilityBillPath,
+        );
 
-    try {
-      final dio = ref.read(apiServiceProvider);
+    // Show response
+    if (mounted) {
+      ref
+          .read(notificationNotifierProvider.notifier)
+          .show(
+            NotificationData(
+              title: response.isSuccess ? 'Success!' : 'Failed!',
+              message: response.message,
+              color: response.isSuccess ? Colors.green : Colors.red,
+              icon: response.isSuccess ? Icons.check : Icons.error,
+            ),
+          );
 
-      // IMPORTANT: In a production environment, you would use FormData
-      // and MultipartFile to send the actual file binary data.
-      // E.g., 'id_card': await MultipartFile.fromFile(_idCardPath)
-      // Since the requested API payload only expects file *paths* // (or mock strings like "sample_id.jpg") we submit the collected paths.
-
-      final payload = {
-        "card_type": _selectedCardType,
-        "amount": amount,
-        "id_card": _idCardPath, // Submitting the actual selected file path
-        "utility_bill":
-            _utilityBillPath, // Submitting the actual selected file path
-      };
-
-      print('Card Creation Payload: $payload');
-
-      final response = await dio.post(
-        'https://maxplug.xyz/app/service/virtual-cards',
-        data: payload,
-      );
-
-      final responseData = response.data as Map<String, dynamic>?;
-
-      // Check for API-level logical errors (200 OK status but error in body)
-      if (responseData?['status'] == 'error') {
-        final errorMessage =
-            responseData?['message'] ?? 'Unknown card creation error.';
-        if (mounted) {
-          ref
-              .read(notificationNotifierProvider.notifier)
-              .show(
-                NotificationData(
-                  title: 'Creation Failed!',
-                  message: errorMessage,
-                  color: Colors.red,
-                  icon: Icons.error,
-                ),
-              );
-          return;
-        }
-      }
-
-      // Success
-      if (mounted) {
-        ref
-            .read(notificationNotifierProvider.notifier)
-            .show(
-              NotificationData(
-                title: 'Success!',
-                message: "Virtual Card created successfully!",
-                color: Colors.green,
-                icon: Icons.check,
-              ),
-            );
+      if (response.isSuccess) {
         // Navigate back after successful creation
-        Navigator.pop(context);
-      }
-    } on DioException catch (e) {
-      // Handle network errors and bad HTTP status codes
-      final errorMessage =
-          e.response?.data?['message'] ??
-          'Card creation failed. Network error.';
-      if (mounted) {
-        ref
-            .read(notificationNotifierProvider.notifier)
-            .show(
-              NotificationData(
-                title: 'Creation Failed!',
-                message: errorMessage,
-                color: Colors.red,
-                icon: Icons.error,
-              ),
-            );
-      }
-    } catch (e) {
-      // Handle unexpected errors
-      if (mounted) {
-        ref
-            .read(notificationNotifierProvider.notifier)
-            .show(
-              NotificationData(
-                title: 'Error!',
-                message: "An unexpected error occurred during card creation.",
-                color: Colors.red,
-                icon: Icons.error,
-              ),
-            );
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
+        await Future.delayed(Duration(seconds: 2));
+        if (mounted) {
+          Navigator.pop(context);
+        }
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final cardState = ref.watch(cardCreationProvider);
     final currentTotal = calculatedTotalAmount;
+    final hasKycDocs = cardState.kycDocuments?.hasRequiredDocuments ?? false;
 
     return Scaffold(
       backgroundColor: scaffoldBackgroundColor,
@@ -292,7 +208,7 @@ class _CardCreationScreenState extends ConsumerState<CardCreationScreen> {
 
                 const SizedBox(height: 30),
 
-                // Document Upload Section
+                // Document Status Section
                 AppText.body(
                   'Verification Documents',
                   fontSize: 15.sp,
@@ -300,22 +216,138 @@ class _CardCreationScreenState extends ConsumerState<CardCreationScreen> {
                   color: black,
                 ),
                 const SizedBox(height: 10),
-                _buildDocumentSelector(
-                  label: 'ID Card (Passport/Driver\'s License)',
-                  currentPath: _idCardPath,
-                  onTap:
-                      () => _pickFile((path) => _idCardPath = path, 'ID Card'),
-                ),
-                const SizedBox(height: 15),
-                _buildDocumentSelector(
-                  label: 'Utility Bill (Address Proof)',
-                  currentPath: _utilityBillPath,
-                  onTap:
-                      () => _pickFile(
-                        (path) => _utilityBillPath = path,
-                        'Utility Bill',
+
+                // Show loading state
+                if (cardState.isLoadingDocuments)
+                  Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 20.h),
+                      child: Column(
+                        children: [
+                          CircularProgressIndicator(color: primary),
+                          SizedBox(height: 8.h),
+                          AppText.body(
+                            'Checking your KYC documents...',
+                            fontSize: 12.sp,
+                            color: Colors.grey,
+                          ),
+                        ],
                       ),
-                ),
+                    ),
+                  ),
+
+                // Show KYC documents status
+                if (!cardState.isLoadingDocuments && hasKycDocs)
+                  Container(
+                    padding: EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.green.shade50,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.green),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.check_circle,
+                              color: Colors.green,
+                              size: 20,
+                            ),
+                            SizedBox(width: 8.w),
+                            Expanded(
+                              child: AppText.body(
+                                'Your KYC documents are verified!',
+                                fontSize: 14.sp,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.green.shade800,
+                              ),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: 12.h),
+                        AppText.body(
+                          '✓ ID Card: On File',
+                          fontSize: 12.sp,
+                          color: Colors.green.shade700,
+                        ),
+                        SizedBox(height: 4.h),
+                        AppText.body(
+                          '✓ Utility Bill: On File',
+                          fontSize: 12.sp,
+                          color: Colors.green.shade700,
+                        ),
+                      ],
+                    ),
+                  ),
+
+                // Show error or manual upload option
+                if (!cardState.isLoadingDocuments && !hasKycDocs) ...[
+                  if (cardState.documentError != null)
+                    Container(
+                      padding: EdgeInsets.all(12),
+                      margin: EdgeInsets.only(bottom: 16.h),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.shade50,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.orange),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.info_outline,
+                            color: Colors.orange,
+                            size: 20,
+                          ),
+                          SizedBox(width: 8.w),
+                          Expanded(
+                            child: AppText.body(
+                              'KYC documents not found. Please upload manually or complete KYC.',
+                              fontSize: 12.sp,
+                              color: Colors.orange.shade900,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                  _buildDocumentSelector(
+                    label: 'ID Card (Passport/Driver\'s License)',
+                    currentPath: _idCardPath,
+                    onTap:
+                        () => _pickFile(
+                          (path) => setState(() => _idCardPath = path),
+                          'ID Card',
+                        ),
+                  ),
+                  const SizedBox(height: 15),
+                  _buildDocumentSelector(
+                    label: 'Utility Bill (Address Proof)',
+                    currentPath: _utilityBillPath,
+                    onTap:
+                        () => _pickFile(
+                          (path) => setState(() => _utilityBillPath = path),
+                          'Utility Bill',
+                        ),
+                  ),
+
+                  SizedBox(height: 12.h),
+                  Center(
+                    child: TextButton.icon(
+                      onPressed: () {
+                        ref.read(routerProvider).pushNamed(kycScreen);
+                      },
+                      icon: Icon(Icons.arrow_forward, size: 16),
+                      label: AppText.body(
+                        'Complete KYC Verification',
+                        fontSize: 13.sp,
+                        fontWeight: FontWeight.w600,
+                        color: primary,
+                      ),
+                    ),
+                  ),
+                ],
 
                 const SizedBox(height: 30),
 
@@ -358,8 +390,11 @@ class _CardCreationScreenState extends ConsumerState<CardCreationScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: AppButton.primary(
-                    title: _isLoading ? "Creating Card..." : "Create Card",
-                    onTap: _isLoading ? null : _createCard,
+                    title:
+                        cardState.isCreatingCard
+                            ? "Creating Card..."
+                            : "Create Card",
+                    onTap: cardState.isCreatingCard ? null : _createCard,
                   ),
                 ),
                 const SizedBox(height: 40),
@@ -372,7 +407,6 @@ class _CardCreationScreenState extends ConsumerState<CardCreationScreen> {
     );
   }
 
-  // Widget to build the Card Type Selector
   Widget _buildCardTypeSelector() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -392,9 +426,7 @@ class _CardCreationScreenState extends ConsumerState<CardCreationScreen> {
           ),
           onChanged: (String? newValue) {
             if (newValue != null) {
-              setState(() {
-                _selectedCardType = newValue;
-              });
+              setState(() => _selectedCardType = newValue);
             }
           },
           items:
@@ -409,7 +441,6 @@ class _CardCreationScreenState extends ConsumerState<CardCreationScreen> {
     );
   }
 
-  // Widget to build the Amount Input field
   Widget _buildAmountInput() {
     return TextField(
       inputFormatters: [CurrencyFormatter.amountFormatter],
@@ -454,20 +485,18 @@ class _CardCreationScreenState extends ConsumerState<CardCreationScreen> {
     );
   }
 
-  // Widget to build the Document Selection button
   Widget _buildDocumentSelector({
     required String label,
     required String currentPath,
     required VoidCallback onTap,
   }) {
-    // Determine the displayed file name from the full path
     final fileName =
         currentPath.split('/').isNotEmpty
             ? currentPath.split('/').last
             : 'Tap to select $label';
 
     return GestureDetector(
-      onTap: _isLoading ? null : onTap,
+      onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(

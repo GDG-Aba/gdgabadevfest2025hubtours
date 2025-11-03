@@ -25,21 +25,22 @@ class PurchaseNotifier extends _$PurchaseNotifier {
     print('processTransaction CALLED');
     state = const PurchaseState.loading();
     final dio = ref.read(apiServiceProvider);
-    print('requestBody');
-    print(requestBody);
-    final response = await dio.post(
-      'https://maxplug.xyz/app/service/process',
-      data: requestBody,
-    );
-    print('response');
-    print(response);
+    // print('requestBody');
+    // print(requestBody);
+    // final response = await dio.post(
+    //   'https://maxplug.xyz/app/service/process',
+    //   data: requestBody,
+    // );
+    // print('response');
+    // print(response);
 
     try {
+      print('requestBody');
+      print(requestBody);
       final response = await dio.post(
         'https://maxplug.xyz/app/service/process',
         data: requestBody,
       );
-
       // Assuming a successful response has a 'message' field
       final responseMessage =
           response.data['message'] ?? 'Transaction successful!';
