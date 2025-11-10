@@ -59,18 +59,18 @@ class _UpdatePersonalInfoState extends ConsumerState<UpdatePersonalInfo> {
         _newProfileImageFilePath = pickedFile.path;
       });
 
-      if (mounted) {
-        ref
-            .read(notificationNotifierProvider.notifier)
-            .show(
-              NotificationData(
-                title: 'Success!',
-                message: 'Image selected. Click "Update Profile" to save.',
-                color: Colors.green,
-                icon: Icons.check,
-              ),
-            );
-      }
+      // if (mounted) {
+      //   ref
+      //       .read(notificationNotifierProvider.notifier)
+      //       .show(
+      //         NotificationData(
+      //           title: 'Success!',
+      //           message: 'Image selected. Click "Update Profile" to save.',
+      //           color: Colors.green,
+      //           icon: Icons.check,
+      //         ),
+      //       );
+      // }
     }
   }
 

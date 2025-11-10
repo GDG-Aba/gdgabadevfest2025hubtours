@@ -1,49 +1,53 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:intl/intl.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:intl/intl.dart'; // Added for date formatting
 import 'package:maxplug/constants/colors.dart';
-import 'package:maxplug/screen/services/savings_screen2.dart';
-import 'package:maxplug/screen/services/widget/savings_category_sheet.dart';
-import 'package:maxplug/screen/services/widget/savings_frequency_sheet.dart';
+import 'package:maxplug/controller/notification_provider/notification_notifier.dart';
+import 'package:maxplug/controller/notification_provider/notification_state.dart';
+import 'package:maxplug/controller/savings_provider/savings_notifier_new.dart'; // Corrected import
+import 'package:maxplug/utils/notification_tab.dart';
 import 'package:maxplug/utils/text.dart';
 import 'package:maxplug/widgets/app_button.dart';
 import 'package:maxplug/widgets/app_text_field.dart';
 import 'package:maxplug/widgets/custom_appbar.dart';
+import 'package:maxplug/widgets/pin_sheet.dart';
 
-class SavingsScreen extends StatefulWidget {
+// New Screen Name
+class SavingsScreen extends ConsumerStatefulWidget {
   const SavingsScreen({super.key});
 
   @override
-  State<SavingsScreen> createState() => _SavingsScreenState();
+  ConsumerState<SavingsScreen> createState() => _SavingsScreenState();
 }
 
-class _SavingsScreenState extends State<SavingsScreen> {
+class _SavingsScreenState extends ConsumerState<SavingsScreen> {
+  final TextEditingController savingNameController = TextEditingController();
   final TextEditingController amountController = TextEditingController();
-  final TextEditingController targetNameController = TextEditingController();
+  final dateFormatter = DateFormat('yyyy-MM-dd');
 
-  String? selectedCategory;
-  DateTime? startDate;
-  DateTime? maturityDate;
-  String? selectedFrequency;
+  // Fields for API payload
+  String? selectedInterestCategory;
+  DateTime? selectedWithdrawalDate;
 
-  final dateFormatter = DateFormat('dd/MM/yyyy');
+  final List<String> interestCategories = ['Fixed', 'Flexible'];
 
-  Future<void> _selectDate(bool isStartDate) async {
+  Future<void> _selectDate() async {
     final DateTime? picked = await showDatePicker(
       context: context,
       initialDate:
-          isStartDate
-              ? (startDate ?? DateTime.now())
-              : (maturityDate ?? DateTime.now().add(const Duration(days: 30))),
-      firstDate: isStartDate ? DateTime.now() : (startDate ?? DateTime.now()),
+          selectedWithdrawalDate ??
+          DateTime.now().add(const Duration(days: 30)),
+      firstDate: DateTime.now().add(const Duration(days: 1)),
       lastDate: DateTime.now().add(const Duration(days: 365 * 10)),
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: Theme.of(
-              context,
-            ).colorScheme.copyWith(primary: const Color(0xFF8BC34A)),
+            colorScheme: Theme.of(context).colorScheme.copyWith(
+              primary:
+                  primary, // Assuming 'primary' color is defined in constants/colors.dart
+            ),
           ),
           child: child!,
         );
@@ -52,111 +56,58 @@ class _SavingsScreenState extends State<SavingsScreen> {
 
     if (picked != null) {
       setState(() {
-        if (isStartDate) {
-          startDate = picked;
-          if (maturityDate != null && maturityDate!.isBefore(picked)) {
-            maturityDate = null;
-          }
-        } else {
-          maturityDate = picked;
-        }
+        selectedWithdrawalDate = picked;
       });
     }
   }
 
-  void _showCategoryBottomSheet() {
-    CategoryBottomSheet.show(
+  void _showCategorySelectionSheet() {
+    showModalBottomSheet(
       context: context,
-      selectedCategory: selectedCategory,
-      onCategorySelected: (String category) {
-        setState(() {
-          selectedCategory = category;
-        });
-      },
-    );
-  }
-
-  void _showFrequencyBottomSheet() {
-    FrequencyBottomSheet.show(
-      context: context,
-      selectedFrequency: selectedFrequency,
-      onFrequencySelected: (String frequency) {
-        setState(() {
-          selectedFrequency = frequency;
-        });
-      },
-    );
-  }
-
-  Widget _buildProgressIndicator() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Container(
-          padding: EdgeInsets.all(2),
-          width: 12,
-          height: 12,
-          decoration: BoxDecoration(
-            color: primaryLight,
-            shape: BoxShape.circle,
-          ),
-          child: Container(
-            height: 8,
-            width: 8,
-            decoration: BoxDecoration(color: white, shape: BoxShape.circle),
-          ),
-        ),
-        Container(width: 40, height: 2, color: Colors.grey[300]),
-        Container(
-          width: 12,
-          height: 12,
-          decoration: BoxDecoration(
-            color: Colors.grey[300],
-            shape: BoxShape.circle,
-          ),
-        ),
-        Container(width: 40, height: 2, color: Colors.grey[300]),
-        Container(
-          width: 12,
-          height: 12,
-          decoration: BoxDecoration(
-            color: Colors.grey[300],
-            shape: BoxShape.circle,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildAmountField() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AppText.body(
-          'How much is your aim',
-          fontSize: 15.sp,
-          fontWeight: FontWeight.w500,
-        ),
-        SizedBox(height: 8.h),
-        AppTextField1(
-          prefixIcon: Padding(
-            padding: const EdgeInsets.only(left: 8, right: 4),
-            child: Container(
-              width: 30.w,
-              height: 30.h,
-              decoration: BoxDecoration(
-                color: primaryLight,
-                borderRadius: BorderRadius.circular(5),
+      builder: (context) {
+        return Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AppText.body(
+                'Select Interest Category',
+                fontWeight: FontWeight.bold,
+                fontSize: 18.sp,
               ),
-              child: Center(child: AppText.amount("₦", color: white)),
-            ),
+              SizedBox(height: 16.h),
+              ...interestCategories
+                  .map(
+                    (category) => ListTile(
+                      title: AppText.body(category),
+                      trailing:
+                          selectedInterestCategory == category
+                              ? Icon(Icons.check, color: primary)
+                              : null,
+                      onTap: () {
+                        setState(() {
+                          selectedInterestCategory = category;
+                        });
+                        Navigator.pop(context);
+                      },
+                    ),
+                  )
+                  .toList(),
+            ],
           ),
-          controller: amountController,
-          keyboardType: TextInputType.number,
-          hint: "Enter Amount",
-        ),
-      ],
+        );
+      },
     );
+  }
+
+  bool _isFormValid() {
+    final double amount = double.tryParse(amountController.text) ?? 0;
+
+    return savingNameController.text.trim().isNotEmpty &&
+        amount > 0 &&
+        selectedInterestCategory != null &&
+        selectedWithdrawalDate != null;
   }
 
   Widget _buildDropdownField(
@@ -168,12 +119,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AppText.body(
-          label,
-          fontSize: 15.sp,
-          fontWeight: FontWeight.w500,
-          color: Colors.black,
-        ),
+        AppText.body(label, fontSize: 15.sp, fontWeight: FontWeight.w500),
         SizedBox(height: 8.h),
         GestureDetector(
           onTap: onTap,
@@ -204,138 +150,254 @@ class _SavingsScreenState extends State<SavingsScreen> {
     );
   }
 
-  Widget _buildDateField(String label, DateTime? date, bool isStartDate) {
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AppText.body(
-            label,
-            fontSize: 16.sp,
-            fontWeight: FontWeight.w500,
-            color: Colors.black,
-          ),
-          SizedBox(height: 8.h),
-          GestureDetector(
-            onTap: () => _selectDate(isStartDate),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              decoration: BoxDecoration(
-                color: Colors.grey[100],
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      date != null ? dateFormatter.format(date) : 'Select date',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: date != null ? Colors.black : Colors.grey[400],
-                      ),
+  Widget _buildDateField(String label, DateTime? date) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppText.body(label, fontSize: 15.sp, fontWeight: FontWeight.w500),
+        SizedBox(height: 8.h),
+        GestureDetector(
+          onTap: _selectDate,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              color: Colors.grey[100],
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    date != null ? dateFormatter.format(date) : 'Select date',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: date != null ? Colors.black : Colors.grey[400],
                     ),
                   ),
-                  Container(
-                    width: 24,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      color: Colors.black,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: const Icon(
-                      Icons.calendar_today,
-                      color: Colors.white,
-                      size: 14,
-                    ),
+                ),
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: Colors.black,
+                    borderRadius: BorderRadius.circular(6),
                   ),
-                ],
-              ),
+                  child: const Icon(
+                    Icons.calendar_today,
+                    color: Colors.white,
+                    size: 14,
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: scaffoldBackgroundColor,
-      appBar: CustomAppbar(title: "Savings"),
-      body: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 20),
-                  Center(
-                    child: AppText.body(
-                      'Reach your financial goals with ease',
-                      fontSize: 16.sp,
-                      color: black,
-                    ),
-                  ),
-                  SizedBox(height: 20.h),
-                  _buildProgressIndicator(),
-                  const SizedBox(height: 32),
-                  _buildAmountField(),
-                  SizedBox(height: 20.h),
-                  AppText.body(
-                    "Target Name (optional)",
-                    fontSize: 15.sp,
-                    fontWeight: FontWeight.w500,
-                  ),
-                  const SizedBox(height: 8),
-                  AppTextField1(
-                    controller: targetNameController,
-                    hint: "Enter Target Name",
-                  ),
-                  SizedBox(height: 20.h),
-                  _buildDropdownField(
-                    'Select Category',
-                    selectedCategory,
-                    'Select category',
-                    _showCategoryBottomSheet,
-                  ),
-                  SizedBox(height: 20.h),
-                  Row(
+    final savingsState = ref.watch(savingsCreationNotifierProvider);
+
+    // Listening for state changes to show SnackBar/Notification
+    ref.listen<SavingsCreationState>(savingsCreationNotifierProvider, (
+      previous,
+      next,
+    ) {
+      next.when(
+        initial: () {},
+        loading: () {},
+        success: (message) {
+          ref
+              .read(notificationNotifierProvider.notifier)
+              .show(
+                NotificationData(
+                  title: 'Savings Plan Created!',
+                  message: message,
+                  color: Colors.green,
+                  icon: Icons.check_box,
+                ),
+              );
+          // Optional: Clear form after success
+          savingNameController.clear();
+          amountController.clear();
+          setState(() {
+            selectedInterestCategory = null;
+            selectedWithdrawalDate = null;
+          });
+        },
+        error: (message) {
+          ref
+              .read(notificationNotifierProvider.notifier)
+              .show(
+                NotificationData(
+                  title: 'Creation Failed!',
+                  message: message,
+                  color: Colors.red,
+                  icon: Icons.error,
+                ),
+              );
+        },
+      );
+    });
+
+    // FIX: Ensure all sealed class states are handled to determine isProcessing
+    final isProcessing = savingsState.when(
+      initial: () => false,
+      loading: () => true,
+      success: (message) => false,
+      error: (message) => false, // ADDED: Set to false when an error occurs
+    );
+
+    return Stack(
+      children: [
+        Scaffold(
+          backgroundColor: scaffoldBackgroundColor,
+          appBar: const CustomAppbar(title: "Create Savings Plan"),
+          body: Stack(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildDateField('Start Date', startDate, true),
-                      const SizedBox(width: 16),
-                      _buildDateField('Maturity Date', maturityDate, false),
+                      SizedBox(height: 20.h),
+
+                      // Saving Name
+                      AppText.body(
+                        "Savings Name",
+                        fontSize: 15.sp,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      const SizedBox(height: 8),
+                      AppTextField1(
+                        controller: savingNameController,
+                        hint: "e.g., Car Savings Plan",
+                      ),
+
+                      SizedBox(height: 20.h),
+
+                      // Interest Category Dropdown
+                      _buildDropdownField(
+                        'Interest Category',
+                        selectedInterestCategory,
+                        'Select Interest Category',
+                        _showCategorySelectionSheet,
+                      ),
+
+                      SizedBox(height: 20.h),
+
+                      // Amount Input
+                      AppText.body(
+                        "Amount",
+                        fontSize: 15.sp,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      const SizedBox(height: 8),
+                      AppTextField2(
+                        controller: amountController,
+                        keyboardType: TextInputType.number,
+                        hint: "Enter Amount (e.g., 150000)",
+                        prefix: AppText.body("₦ "),
+                        formatter: [FilteringTextInputFormatter.digitsOnly],
+                      ),
+
+                      SizedBox(height: 20.h),
+
+                      // Withdrawal Date Picker
+                      _buildDateField(
+                        'Withdrawal Date',
+                        selectedWithdrawalDate,
+                      ),
+
+                      const SizedBox(height: 40),
+
+                      // Continue Button
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: AppButton.primary(
+                          title: "Create Plan",
+                          onTap:
+                              _isFormValid()
+                                  ? () async {
+                                    String? pin = await PinKeypad.show(
+                                      context,
+                                      title: 'Secure Access',
+                                      subtitle:
+                                          'Please enter your 4-digit PIN to authorize the savings plan',
+                                      accentColor: primary,
+                                    );
+
+                                    if (pin != null && pin.isNotEmpty) {
+                                      final requestBody = {
+                                        "saving_name":
+                                            savingNameController.text.trim(),
+                                        "interest_category":
+                                            selectedInterestCategory!,
+                                        "amount": int.parse(
+                                          amountController.text.trim(),
+                                        ),
+                                        "withdrawal_date": dateFormatter.format(
+                                          selectedWithdrawalDate!,
+                                        ),
+                                        "pin": pin,
+                                      };
+
+                                      ref
+                                          .read(
+                                            savingsCreationNotifierProvider
+                                                .notifier,
+                                          )
+                                          .createSavingsPlan(requestBody);
+                                    } else {
+                                      ref
+                                          .read(
+                                            notificationNotifierProvider
+                                                .notifier,
+                                          )
+                                          .show(
+                                            NotificationData(
+                                              title: 'Error!',
+                                              message:
+                                                  "PIN not entered. Transaction aborted.",
+                                              color: Colors.red,
+                                              icon: Icons.error,
+                                            ),
+                                          );
+                                    }
+                                  }
+                                  : null,
+                        ),
+                      ),
+
+                      const SizedBox(height: 32),
                     ],
                   ),
-                  const SizedBox(height: 20),
-                  _buildDropdownField(
-                    'Select Frequency',
-                    selectedFrequency,
-                    'Select frequency',
-                    _showFrequencyBottomSheet,
-                  ),
-                  SizedBox(height: 20),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: AppButton.primary(
-                      title: "Next",
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (context) => SavingsScreenStep2(),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ],
+                ),
               ),
+              const NotificationTab(),
+            ],
+          ),
+        ),
+        if (isProcessing)
+          const IgnorePointer(
+            child: Opacity(
+              opacity: 0.6,
+              child: ModalBarrier(dismissible: false, color: Colors.black),
             ),
           ),
-        ],
-      ),
+        if (isProcessing) const Center(child: CircularProgressIndicator()),
+      ],
     );
+  }
+
+  @override
+  void dispose() {
+    savingNameController.dispose();
+    amountController.dispose();
+    super.dispose();
   }
 }

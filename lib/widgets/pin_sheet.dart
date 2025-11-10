@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:maxplug/constants/colors.dart';
-import 'package:maxplug/constants/colors.dart' as AppButton;
 import 'package:maxplug/utils/text.dart';
 
 class PinKeypad extends StatefulWidget {

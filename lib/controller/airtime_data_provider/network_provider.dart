@@ -13,13 +13,16 @@ Future<List<NetworkModel>> getNetworks(Ref ref) async {
   final dio = ref.read(apiServiceProvider);
   // final url = 'https://maxplug.xyz/app/service/get-networks';
   // final response = await dio.get(url);
-  // final storage = const FlutterSecureStorage();
-  // final token = await storage.read(key: 'auth_token');
+  // print('response');
+  // print(response);
 
   try {
     final response = await dio.get(
       'https://maxplug.xyz/app/service/get-networks',
     );
+
+    print('response');
+    print(response);
 
     final List<dynamic> networkJsonList = response.data;
     final List<NetworkModel> networks =

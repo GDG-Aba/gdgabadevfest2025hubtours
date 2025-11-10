@@ -56,8 +56,6 @@ class PersonalInfoNotifier extends _$PersonalInfoNotifier {
 
     try {
       final response = await dio.get(updateProfilePath);
-      print('response');
-      print(response);
 
       return PersonalData.fromJson(response.data);
     } on DioException catch (e) {
@@ -83,7 +81,7 @@ class PersonalInfoNotifier extends _$PersonalInfoNotifier {
   Future<String> updatePersonalInfo({
     required String fullname,
     required String phoneNumber,
-    String? profileImageFilePath, // Optional path to local file
+    String? profileImageFilePath,
   }) async {
     state = const AsyncValue<PersonalData>.loading().copyWithPrevious(state);
 

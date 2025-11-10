@@ -95,8 +95,8 @@ class TransferState {
 
 final transferProvider = StateNotifierProvider<TransferNotifier, TransferState>(
   (ref) {
-    final dio = ref.read(apiServiceProvider);
-    return TransferNotifier(ref, dio);
+    // final dio = ref.read(apiServiceProvider);
+    return TransferNotifier(ref);
   },
 );
 
@@ -131,9 +131,8 @@ final bankListProvider = FutureProvider.autoDispose<List<BankModel>>((
 
 class TransferNotifier extends StateNotifier<TransferState> {
   final Ref ref;
-  final Dio _dio;
 
-  TransferNotifier(this.ref, this._dio) : super(TransferState());
+  TransferNotifier(this.ref) : super(TransferState());
 
   void resetState() {
     state = TransferState();
@@ -147,6 +146,7 @@ class TransferNotifier extends StateNotifier<TransferState> {
     print('verifyAccount CALLED');
     print('Bank Code: $bankCode');
     print('Account Number: $accountNumber');
+    final dio = ref.read(apiServiceProvider);
 
     state = state.copyWith(
       isVerifying: true,
@@ -155,7 +155,6 @@ class TransferNotifier extends StateNotifier<TransferState> {
     );
 
     try {
-      final dio = ref.read(apiServiceProvider);
       const url = 'https://maxplug.xyz/app/verify-account';
       final body = {"bankCode": bankCode, "accountNumber": accountNumber};
 
@@ -202,14 +201,19 @@ class TransferNotifier extends StateNotifier<TransferState> {
     required double amount,
     required String bankName,
     required String accountName,
-  }) async {
+  }) async {  
     print('fundTransfer CALLED');
     print('Amount: $amount, Bank: $bankName, Account: $accountNumber');
-
-    state = state.copyWith(isTransferring: true);
     final dio = ref.read(apiServiceProvider);
 
+    state = state.copyWith(isTransferring: true);
+
     try {
+      print('transferType: wallet_to_bank');
+      print('source: main_wallet');
+      print('amount: $amount');
+      print('bankCode: $bankCode');
+      print('accountNumber: $accountNumber');
       const url = 'https://maxplug.xyz/app/fund-transfer';
       final body = {
         "transferType": "wallet_to_bank",
@@ -221,6 +225,7 @@ class TransferNotifier extends StateNotifier<TransferState> {
 
       final response = await dio.post(url, data: body);
       print('Transfer Response:');
+      print(response);
       print(response.data);
 
       final jsonResponse = response.data as Map<String, dynamic>?;
@@ -239,6 +244,8 @@ class TransferNotifier extends StateNotifier<TransferState> {
       }
     } on DioException catch (e) {
       state = state.copyWith(isTransferring: false);
+      print('e.response');
+      print(e.response);
       final errorMsg = e.response?.data?['message'] ?? e.message;
       return TransactionResponse(
         status: 'failed',

@@ -408,7 +408,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               .read(routerProvider)
                               .pushNamed(changePasswordScreen),
                     ),
-                    _buildSettingsItem('2FA Security', Icons.chevron_right),
+                    // _buildSettingsItem('2FA Security', Icons.chevron_right),
                   ],
                 ),
               ),
@@ -462,10 +462,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         );
                       }
                     }),
-                    _buildSettingsItem(
-                      'Notification Settings',
-                      Icons.chevron_right,
-                    ),
+                    // _buildSettingsItem(
+                    //   'Notification Settings',
+                    //   Icons.chevron_right,
+                    // ),
                   ],
                 ),
               ),

@@ -1,6 +1,5 @@
-// transfer_to_bank.dart (Updated)
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:maxplug/constants/colors.dart';
@@ -13,46 +12,8 @@ import 'package:maxplug/screen/transfer/widgets/bank_selection_sheet.dart';
 import 'package:maxplug/utils/notification_tab.dart';
 import 'package:maxplug/utils/text.dart';
 import 'package:maxplug/widgets/app_button.dart';
-import 'package:maxplug/widgets/app_text_field.dart';
 
-// Placeholder for BankSelectionButton and AppTextField2 (used in your original code)
-class AppTextField2 extends StatelessWidget {
-  final TextEditingController controller;
-  final TextInputType keyboardType;
-  final String hint;
-  final void Function(String)? onChanged;
-
-  const AppTextField2({
-    super.key,
-    required this.controller,
-    required this.keyboardType,
-    required this.hint,
-    this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        border: Border.all(color: black, width: .8),
-        borderRadius: BorderRadius.circular(10),
-        color: scaffoldBackgroundColor,
-      ),
-      child: TextField(
-        controller: controller,
-        keyboardType: keyboardType,
-        onChanged: onChanged,
-        decoration: InputDecoration(
-          hintText: hint,
-          border: InputBorder.none,
-          isDense: true,
-          contentPadding: EdgeInsets.symmetric(vertical: 14.h),
-        ),
-      ),
-    );
-  }
-}
+import '../../widgets/app_text_field.dart';
 
 class BankSelectionButton extends StatelessWidget {
   final String? selectedBank;
@@ -124,7 +85,7 @@ class _TransferToBankState extends ConsumerState<TransferToBank> {
   final TextEditingController amountController = TextEditingController();
 
   int? selectedAmountIndex;
-  BankModel? selectedBank;
+  BankModel? selectedBank; // Local state for selected bank
 
   final List<Map<String, dynamic>> quickAmounts = [
     {"price": "₦500", "amount": 500},
@@ -135,7 +96,7 @@ class _TransferToBankState extends ConsumerState<TransferToBank> {
     {"price": "₦20,000", "amount": 20000},
   ];
 
-  // Simple debounce state (in a real app, use a Timer or a dedicated package)
+  // Simple debounce state
   bool _isTyping = false;
 
   void _startVerificationDebounce() {
@@ -173,12 +134,9 @@ class _TransferToBankState extends ConsumerState<TransferToBank> {
   }
 
   void _showBankSelection() async {
-    // 1. Watch the bank list provider
     final bankListAsync = ref.read(bankListProvider);
 
-    // 2. Handle loading, error, or data state
     if (bankListAsync.isLoading) {
-      // Optionally show a quick loading dialog or snackbar
       ref
           .read(notificationNotifierProvider.notifier)
           .show(
@@ -209,7 +167,6 @@ class _TransferToBankState extends ConsumerState<TransferToBank> {
     if (bankListAsync.hasValue && bankListAsync.value != null) {
       final result = await BankSelectionSheet.show(
         context: context,
-        // PASS THE FETCHED BANK LIST
         banks: bankListAsync.value!,
         selectedBankCode: selectedBank?.code,
         title: "Choose Your Bank",
@@ -219,12 +176,11 @@ class _TransferToBankState extends ConsumerState<TransferToBank> {
       if (result != null) {
         setState(() {
           selectedBank = result;
-          // Trigger re-verification when a new bank is selected
+          // IMPORTANT: Clear verification state immediately when bank changes
+          ref.read(transferProvider.notifier).resetState();
+          // Trigger new verification if account number is complete
           if (accountController.text.length == 10) {
             _verifyAccount();
-          } else {
-            // Clear verification state if account number is incomplete
-            ref.read(transferProvider.notifier).resetState();
           }
         });
       }
@@ -253,7 +209,7 @@ class _TransferToBankState extends ConsumerState<TransferToBank> {
             NotificationData(
               title: "Error!",
               message:
-                  "Please select a bank, enter a 10-digit account number, and verify the account name.",
+                  "Please ensure account is verified and all fields are complete.",
               color: Colors.red,
               icon: Icons.error,
             ),
@@ -284,17 +240,29 @@ class _TransferToBankState extends ConsumerState<TransferToBank> {
       bankName: bankName,
       accountName: accountName,
     );
+    print('Transfer response: $response');
 
-    // 2. Navigate based on result
-    if (response.status == 'success') {
+    // 2. Handle successful transfer: navigate and then clear state
+    if (response.status == "200") {
+      // Navigate to the success screen
       ref
           .read(routerProvider)
           .pushNamed(
             successScreen,
             extra: response, // Pass the response object to the success screen
           );
+
+      // ✅ CRITICAL: Clear all inputs and state ONLY AFTER successful transfer AND navigation
+      accountController.clear();
+      amountController.clear();
+      setState(() {
+        selectedBank = null;
+        selectedAmountIndex = null;
+      });
+      // Also reset the provider state (clears verifiedAccountName)
+      transferNotifier.resetState();
     } else {
-      // Navigate to a failure screen or show a persistent error dialog
+      // Show transfer failure notification
       ref
           .read(notificationNotifierProvider.notifier)
           .show(
@@ -310,6 +278,7 @@ class _TransferToBankState extends ConsumerState<TransferToBank> {
 
   @override
   void dispose() {
+    // Only dispose controllers; provider state is cleared by _handleTransfer on success.
     accountController.dispose();
     amountController.dispose();
     super.dispose();
@@ -322,13 +291,9 @@ class _TransferToBankState extends ConsumerState<TransferToBank> {
     final isVerified = transferState.verifiedAccountName != null;
     final isVerificationFailed = transferState.verificationError != null;
 
-    // Watch the bank list provider to show loading/error state if needed
     final bankListAsync = ref.watch(bankListProvider);
     final isBankListLoading = bankListAsync.isLoading;
-
-    // Determine if the Bank Selection Button should be enabled
     final isBankSelectionEnabled = !isBankListLoading && !isTransferring;
-    // const NotificationTab(),
 
     return Stack(
       children: [
@@ -342,18 +307,24 @@ class _TransferToBankState extends ConsumerState<TransferToBank> {
               SizedBox(height: 8),
               AppTextField2(
                 controller: accountController,
-                keyboardType: TextInputType.number, // Changed to number
+                keyboardType: TextInputType.number,
                 hint: "Account Number (10 digits)",
-                // Listen to account number changes for verification
                 onChanged: (value) {
+                  // If length is exactly 10, start the verification debounce
                   if (value.length == 10) {
                     _startVerificationDebounce();
-                  } else {
-                    // Clear state immediately if length changes from 10
-                    if (value.length < 10 &&
-                        transferState.verifiedAccountName != null) {
-                      ref.read(transferProvider.notifier).resetState();
-                    }
+                  }
+
+                  // ✅ CRITICAL: Clear verification state if the user modifies the input
+                  // AND the current input is NOT exactly 10 digits
+                  if (value.length != 10 &&
+                      (isVerified || isVerificationFailed)) {
+                    ref.read(transferProvider.notifier).resetState();
+                  }
+
+                  // Reset if the field is cleared
+                  if (value.isEmpty && (isVerified || isVerificationFailed)) {
+                    ref.read(transferProvider.notifier).resetState();
                   }
                 },
               ),
@@ -382,7 +353,10 @@ class _TransferToBankState extends ConsumerState<TransferToBank> {
                         const SizedBox(
                           width: 16,
                           height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: primary,
+                          ),
                         ),
                         SizedBox(width: 8),
                         AppText.body("Verifying account...", fontSize: 12.sp),
@@ -497,7 +471,7 @@ class _TransferToBankState extends ConsumerState<TransferToBank> {
               SizedBox(height: 8),
               AppTextField2(
                 controller: amountController,
-                keyboardType: TextInputType.number, // Changed to number
+                keyboardType: TextInputType.number,
                 hint: "Enter Amount",
               ),
               const SizedBox(height: 24),

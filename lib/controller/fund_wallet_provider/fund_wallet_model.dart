@@ -1,6 +1,8 @@
+// --- fund_wallet_model.dart ---
+
 class AccountDetailsModel {
   final String number;
-  final String accountName; // Changed 'name' to 'accountName' for clarity
+  final String accountName;
   final String bankName;
 
   AccountDetailsModel({
@@ -9,7 +11,6 @@ class AccountDetailsModel {
     required this.bankName,
   });
 
-  // Method to create a new instance with the accountName updated from local storage
   AccountDetailsModel copyWith({String? accountName}) {
     return AccountDetailsModel(
       number: number,
@@ -19,17 +20,21 @@ class AccountDetailsModel {
   }
 
   factory AccountDetailsModel.fromJson(Map<String, dynamic> json) {
-    final virtualAccounts = json['virtual_accounts'] as List<dynamic>?;
-    final accountData =
-        virtualAccounts?.isNotEmpty == true
-            ? virtualAccounts!.first as Map<String, dynamic>
-            : null;
+    // Access the 'account' map directly from the API response data
+    // Assuming the structure is: response.data = {'account': {'name': 'X', 'number': 'Y'}}
+    final accountData = json['account'] as Map<String, dynamic>?;
+
+    // Fallback to a placeholder if accountData is null
+    final accountMap = accountData ?? {};
 
     return AccountDetailsModel(
-      number: accountData?['number'] as String? ?? 'N/A',
-      // The API's 'name' is usually the Bank/Provider name (e.g., Palmpay)
-      bankName: accountData?['name'] as String? ?? 'N/A',
-      // We'll use a placeholder for the Account Name to be filled from storage later
+      // Extract number directly from the account map
+      number: accountMap['number'] as String? ?? 'N/A',
+
+      // Extract bank name directly from the account map (API key is 'name')
+      bankName: accountMap['name'] as String? ?? 'N/A',
+
+      // Placeholder for the Account Name to be filled from storage later
       accountName: 'Loading Name...',
     );
   }

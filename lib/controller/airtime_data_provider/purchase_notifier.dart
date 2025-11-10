@@ -41,6 +41,7 @@ class PurchaseNotifier extends _$PurchaseNotifier {
         'https://maxplug.xyz/app/service/process',
         data: requestBody,
       );
+
       // Assuming a successful response has a 'message' field
       final responseMessage =
           response.data['message'] ?? 'Transaction successful!';
@@ -48,7 +49,8 @@ class PurchaseNotifier extends _$PurchaseNotifier {
       print(response.data);
       if (response.data['status'] == 'fail') {
         final errorMessage =
-            response.data['message'] ?? 'Transaction failed. Please try again.';
+            response.data['message'] ??
+            'Transaction failed. Please check your network and try again.';
         state = PurchaseState.error(errorMessage);
       } else {
         state = PurchaseState.success(responseMessage);
