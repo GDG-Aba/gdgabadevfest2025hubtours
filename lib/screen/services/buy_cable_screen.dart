@@ -277,7 +277,7 @@ class _BuyCableTvScreenState extends ConsumerState<BuyCableTvScreen> {
                                           Row(
                                             children: [
                                               SizedBox(
-                                                width: 200,
+                                                // width: 200,
                                                 child: AppText.body(
                                                   overflow:
                                                       TextOverflow.ellipsis,
@@ -293,7 +293,7 @@ class _BuyCableTvScreenState extends ConsumerState<BuyCableTvScreen> {
                                                 ),
                                               ),
                                               if (package.isPopular) ...[
-                                                SizedBox(width: 8),
+                                                SizedBox(width: 10),
                                                 Container(
                                                   padding: EdgeInsets.symmetric(
                                                     horizontal: 6,
@@ -316,7 +316,7 @@ class _BuyCableTvScreenState extends ConsumerState<BuyCableTvScreen> {
                                               ],
                                             ],
                                           ),
-                                          SizedBox(height: 4),
+                                          SizedBox(height: 10),
                                           AppText.body(
                                             package.description,
                                             fontSize: 13.sp,

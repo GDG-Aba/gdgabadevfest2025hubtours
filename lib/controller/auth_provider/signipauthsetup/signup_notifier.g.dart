@@ -6,7 +6,7 @@ part of 'signup_notifier.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$signupNotifierHash() => r'a93ab119d32e6f56683f20ad49a9a159b4aa40c3';
+String _$signupNotifierHash() => r'18cb8aaf3635ca142ed9afee949edc919ac24311';
 
 /// See also [SignupNotifier].
 @ProviderFor(SignupNotifier)

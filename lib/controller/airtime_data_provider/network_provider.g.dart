@@ -6,7 +6,7 @@ part of 'network_provider.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$getNetworksHash() => r'6183892e629cddf8078f7e04460d812e4c0df051';
+String _$getNetworksHash() => r'd18a3c11e4959f1c0882542627e8695ed70a807c';
 
 /// See also [getNetworks].
 @ProviderFor(getNetworks)

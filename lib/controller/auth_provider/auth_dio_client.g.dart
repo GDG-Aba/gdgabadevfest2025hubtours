@@ -6,7 +6,7 @@ part of 'auth_dio_client.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$authenticatedDioHash() => r'9dd9a6f47547400c3ed702febda8bb38817b0403';
+String _$authenticatedDioHash() => r'0323bb296778da0171d99d114aac5f446470083a';
 
 /// See also [authenticatedDio].
 @ProviderFor(authenticatedDio)

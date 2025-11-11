@@ -47,7 +47,6 @@ import 'package:maxplug/screen/profile/terms_and_screen.dart';
 import 'package:maxplug/screen/transfer/fund_account_screen.dart';
 import 'package:maxplug/screen/transfer/success_screen.dart';
 import 'package:maxplug/screen/transfer/transfer_screen.dart';
-
 import '../main.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {

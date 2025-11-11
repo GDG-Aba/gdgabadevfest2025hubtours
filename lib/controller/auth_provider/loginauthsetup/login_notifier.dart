@@ -13,6 +13,66 @@ class LoginNotifier extends _$LoginNotifier {
   @override
   LoginState build() => LoginInitial();
 
+  Future<void> biometricLogin() async {
+    final storage = const FlutterSecureStorage();
+    final dio = Dio();
+
+    try {
+      // Retrieve saved credentials
+      final email = await storage.read(key: 'useremail');
+      final password = await storage.read(key: 'userpassword');
+
+      if (email == null || password == null) {
+        throw Exception('No saved credentials found for biometric login.');
+      }
+
+      state = LoginLoading();
+
+      // 🔹 Perform same login flow as normal login
+      final response = await dio.post(
+        'https://maxplug.xyz/app/auth/login',
+        data: {'email': email, 'password': password},
+      );
+
+      final token = response.data['token'];
+      final name = response.data['name'];
+
+      if (token == null || token is! String || token.isEmpty) {
+        throw Exception('Authentication token missing or invalid.');
+      }
+
+      // Check Django backend
+      final checklocaldb = await dio.post(
+        'https://maxplug.sharpshopper.ng/userlogincheck',
+        data: {'email': email, 'password': password, 'fullname': name},
+      );
+
+      if (checklocaldb.statusCode == 200 ||
+          checklocaldb.data['status'] == 200) {
+        // Firebase login
+        UserCredential userCredential = await FirebaseAuth.instance
+            .signInWithEmailAndPassword(email: email, password: password);
+
+        final localData = checklocaldb.data['data'];
+        await storage.write(
+          key: 'access_token',
+          value: localData['token']['access'],
+        );
+        await storage.write(
+          key: 'refresh_token',
+          value: localData['token']['refresh'],
+        );
+
+        state = LoginSuccess();
+      } else {
+        throw Exception('User not verified in local database.');
+      }
+    } catch (e) {
+      state = LoginError('Biometric login failed. Please try again.');
+      print('Biometric login error: $e');
+    }
+  }
+
   // --- NEW METHOD FOR UPDATING LOCAL PROFILE DATA ---
   /// Updates the stored name and profile image URL in FlutterSecureStorage.
   Future<void> updateLocalProfileData({

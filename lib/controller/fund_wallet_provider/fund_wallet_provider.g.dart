@@ -7,7 +7,7 @@ part of 'fund_wallet_provider.dart';
 // **************************************************************************
 
 String _$accountDetailsNotifierHash() =>
-    r'545f6e540d7a55446805c89637e99caac2ce43b9';
+    r'5188529a880aa140d3850eaee4ac1c90b21e221b';
 
 /// See also [AccountDetailsNotifier].
 @ProviderFor(AccountDetailsNotifier)

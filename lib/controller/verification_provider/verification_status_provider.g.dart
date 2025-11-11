@@ -7,7 +7,7 @@ part of 'verification_status_provider.dart';
 // **************************************************************************
 
 String _$verificationStatusNotifierHash() =>
-    r'9e4d87ba8db4ed78cd589c8f8d0518e930eca594';
+    r'1fe596dcaa162337311856fdfe70c012316a0507';
 
 /// See also [verificationStatusNotifier].
 @ProviderFor(verificationStatusNotifier)
@@ -27,7 +27,7 @@ final verificationStatusNotifierProvider =
 // ignore: unused_element
 typedef VerificationStatusNotifierRef = AutoDisposeFutureProviderRef<bool>;
 String _$verificationControllerHash() =>
-    r'c4cf58413f66cd3408d28ceda7a352b17504546c';
+    r'e28b92c6f8946cac55257668d8fd3e1617511f0b';
 
 /// See also [VerificationController].
 @ProviderFor(VerificationController)

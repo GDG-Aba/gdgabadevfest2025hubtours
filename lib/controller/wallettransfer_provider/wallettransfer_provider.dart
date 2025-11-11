@@ -96,17 +96,16 @@ class WalletTransferState {
 
 final walletTransferProvider =
     StateNotifierProvider<WalletTransferNotifier, WalletTransferState>((ref) {
-      final dio = ref.read(apiServiceProvider);
-      return WalletTransferNotifier(ref, dio);
+      return WalletTransferNotifier(ref);
     });
 
 // --- Notifier ---
 
 class WalletTransferNotifier extends StateNotifier<WalletTransferState> {
   final Ref ref;
-  final Dio _dio;
+  // final Dio _dio;
 
-  WalletTransferNotifier(this.ref, this._dio) : super(WalletTransferState());
+  WalletTransferNotifier(this.ref) : super(WalletTransferState());
 
   void resetState() {
     state = WalletTransferState();
@@ -130,12 +129,13 @@ class WalletTransferNotifier extends StateNotifier<WalletTransferState> {
       verificationError: null,
       verifiedUser: null,
     );
+    final dio = ref.read(apiServiceProvider);
 
     try {
       const url = 'https://maxplug.xyz/app/verify-account';
 
       // Send as query parameter for GET request
-      final response = await _dio.get(
+      final response = await dio.get(
         url,
         queryParameters: {'email': email.trim()},
       );
@@ -200,7 +200,11 @@ class WalletTransferNotifier extends StateNotifier<WalletTransferState> {
         if (narration != null && narration.isNotEmpty) "narration": narration,
       };
 
-      final response = await _dio.post(url, data: body);
+      print('body');
+      print(body);
+
+      final dio = ref.read(apiServiceProvider);
+      final response = await dio.post(url, data: body);
       print('Transfer Response:');
       print(response.data);
 

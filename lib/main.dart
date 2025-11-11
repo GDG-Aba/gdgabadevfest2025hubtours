@@ -15,45 +15,18 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 // 🔑 Must be a top-level function, but ensure Firebase is initialized first
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  // Ensure Firebase is initialized for background messages
   await Firebase.initializeApp();
 }
 
 void notificationTapBackground(NotificationResponse notificationResponse) {
-  // You must handle the response here.
-  // You might want to navigate the user or log the payload.
   print(
     'Notification tap background handler tapped. Payload: ${notificationResponse.payload}',
   );
-  // Implement navigation logic here if needed.
 }
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-
-  // manage background messages and push notifications
-  // FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
-
-  // // Call the post-initialization setup helper
-  // await FirebaseService.postInitializationSetup(localNotifications);
-
-  // // 3. 🔑 Foreground message handler: NOW it's safe to use FirebaseMessaging.onMessage
-  // FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-  //   print(
-  //     "📩 Foreground notification received: ${message.notification?.title}",
-  //   );
-
-  //   // Use the initialized service instance
-  //   localNotifications.showNotification(
-  //     imageAssetPath: 'assets/images/logo.png',
-  //     message
-  //         .notification
-  //         .hashCode, // Use a unique ID like hashcode or a counter
-  //     message.notification?.title ?? 'New Notification',
-  //     message.notification?.body ?? '',
-  //   );
-  // });
 
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
@@ -125,7 +98,7 @@ class MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
             themeMode: ThemeMode.system,
             routerConfig: router,
             theme: AppTheme.lightTheme,
-            darkTheme: AppTheme.darkTheme,
+            // darkTheme: AppTheme.darkTheme,
             restorationScopeId: 'maxplug_root',
           ),
         );

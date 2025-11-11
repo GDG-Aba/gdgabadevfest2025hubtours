@@ -108,9 +108,7 @@ class _TransactionScreenState extends ConsumerState<TransactionScreen> {
       // 3. Show success message
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text(
-            '✅ Statement downloaded successfully! Check your notifications.',
-          ),
+          content: const Text('✅ Statement downloaded successfully!'),
           backgroundColor: Colors.green.shade600,
           duration: const Duration(seconds: 4),
         ),
@@ -650,50 +648,56 @@ class _TransactionScreenState extends ConsumerState<TransactionScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Icon(icon, color: iconColor),
-                      SizedBox(width: 5.w),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          AppText.body(
-                            transaction.servicename,
-                            fontSize: 15.sp,
-                            fontWeight: FontWeight.w600,
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Icon(icon, color: iconColor),
+                        SizedBox(width: 5.w),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AppText.body(
+                                transaction.servicename,
+                                fontSize: 15.sp,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              SizedBox(
+                                width: 200,
+                                child: AppText.body(
+                                  maxLines: 2,
+                                  transaction.servicedesc,
+                                  color: textgrey,
+                                  fontSize: 10.sp,
+                                ),
+                              ),
+                            ],
                           ),
-                          SizedBox(
-                            width: 200,
-                            child: AppText.body(
-                              maxLines: 2,
-                              transaction.servicedesc,
-                              color: textgrey,
-                              fontSize: 10.sp,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      AppText.body(
-                        "$amountPrefix₦${transaction.amount}",
-                        fontSize: 14.sp,
-                        color: iconColor,
-                      ),
-                      SizedBox(
-                        width: 70,
-                        child: AppText.body(
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          transaction.transref,
-                          color: textgrey,
-                          fontSize: 10.sp,
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        AppText.body(
+                          "$amountPrefix₦${transaction.amount}",
+                          fontSize: 14.sp,
+                          color: iconColor,
+                        ),
+                        SizedBox(
+                          width: 70,
+                          child: AppText.body(
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            transaction.transref,
+                            color: textgrey,
+                            fontSize: 10.sp,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),

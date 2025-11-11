@@ -143,9 +143,6 @@ class TransferNotifier extends StateNotifier<TransferState> {
     required String bankCode,
     required String accountNumber,
   }) async {
-    print('verifyAccount CALLED');
-    print('Bank Code: $bankCode');
-    print('Account Number: $accountNumber');
     final dio = ref.read(apiServiceProvider);
 
     state = state.copyWith(
@@ -201,19 +198,11 @@ class TransferNotifier extends StateNotifier<TransferState> {
     required double amount,
     required String bankName,
     required String accountName,
-  }) async {  
-    print('fundTransfer CALLED');
-    print('Amount: $amount, Bank: $bankName, Account: $accountNumber');
+  }) async {
     final dio = ref.read(apiServiceProvider);
-
     state = state.copyWith(isTransferring: true);
 
     try {
-      print('transferType: wallet_to_bank');
-      print('source: main_wallet');
-      print('amount: $amount');
-      print('bankCode: $bankCode');
-      print('accountNumber: $accountNumber');
       const url = 'https://maxplug.xyz/app/fund-transfer';
       final body = {
         "transferType": "wallet_to_bank",
@@ -221,8 +210,10 @@ class TransferNotifier extends StateNotifier<TransferState> {
         "amount": amount,
         "bankCode": bankCode,
         "accountNumber": accountNumber,
+        "accountName": accountName,
       };
-
+      print('body');
+      print(body);
       final response = await dio.post(url, data: body);
       print('Transfer Response:');
       print(response);

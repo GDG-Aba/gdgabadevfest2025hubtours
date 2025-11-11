@@ -168,7 +168,6 @@ class _UndeliveredTransactionScreenState
     const Color defaultScaffoldColor = Color(
       0xFFF5F5F5,
     ); // Default Flutter scaffold background
-    const Color defaultWhite = Colors.white;
 
     return Scaffold(
       appBar: const CustomAppbar(title: "Undelivered Transaction"),
@@ -206,7 +205,7 @@ class _UndeliveredTransactionScreenState
                         borderSide: BorderSide.none,
                       ),
                       filled: true,
-                      fillColor: defaultWhite,
+                      fillColor: Colors.white,
                     ),
                     items:
                         _transactionTypes

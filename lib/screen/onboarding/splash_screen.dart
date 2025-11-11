@@ -5,6 +5,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:maxplug/constants/constants.dart';
 import 'package:maxplug/router/app_router.dart';
 import 'package:maxplug/router/route_constants.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
@@ -20,6 +21,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   late Animation<Offset> _slideAnimation;
   late Animation<double> _scaleAnimation;
 
+  final storage = const FlutterSecureStorage();
+
   @override
   void initState() {
     super.initState();
@@ -29,7 +32,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       vsync: this,
     );
 
-    // Fade animation (0 to 1)
     _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(
         parent: _controller,
@@ -37,7 +39,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       ),
     );
 
-    // Slide animation (from bottom)
     _slideAnimation = Tween<Offset>(
       begin: const Offset(0, 0.5),
       end: Offset.zero,
@@ -48,7 +49,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       ),
     );
 
-    // Scale animation (slight zoom)
     _scaleAnimation = Tween<double>(begin: 0.8, end: 1.0).animate(
       CurvedAnimation(
         parent: _controller,
@@ -56,19 +56,33 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       ),
     );
 
-    // Start animation immediately
     _controller.forward();
 
-    // Navigate when animation completes
+    // 🔹 Check auth state after animation finishes
     _controller.addStatusListener((status) {
       if (status == AnimationStatus.completed) {
         Future.delayed(const Duration(milliseconds: 800), () {
-          if (mounted) {
-            ref.read(routerProvider).goNamed(welcomeScreen);
-          }
+          _checkLoginStatus();
         });
       }
     });
+  }
+
+  Future<void> _checkLoginStatus() async {
+    final token = await storage.read(key: 'access_token');
+
+    // Add small delay for smooth transition
+    await Future.delayed(const Duration(milliseconds: 300));
+
+    if (!mounted) return;
+
+    if (token != null && token.isNotEmpty) {
+      // ✅ User logged in before — Go to dashboard
+      ref.read(routerProvider).goNamed(homeNav);
+    } else {
+      // 🚀 New user — Go to onboarding/welcome
+      ref.read(routerProvider).goNamed(welcomeScreen);
+    }
   }
 
   @override

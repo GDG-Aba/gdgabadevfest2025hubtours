@@ -100,7 +100,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     asyncUsername.when(
                       data: (username) {
                         return SizedBox(
-                          width: 300,
+                          // width: 300,
                           child: AppText.body(
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

@@ -23,6 +23,7 @@ class KycScreen extends ConsumerStatefulWidget {
 
 class _KycScreenState extends ConsumerState<KycScreen> {
   final FlutterSecureStorage _storage = const FlutterSecureStorage();
+  bool localLoading = false;
   // Map of field titles to their corresponding database keys and input types
   final List<Map<String, dynamic>> kycFields = [
     // Level 1 - Personal Details
@@ -152,9 +153,6 @@ class _KycScreenState extends ConsumerState<KycScreen> {
     final kycAsyncValue = ref.watch(kycStatusNotifierProvider);
     final verificationResult = ref.watch(verificationControllerProvider);
 
-    // WidgetsBinding.instance.addPostFrameCallback((_) {
-    //   ref.invalidate(verificationStatusNotifierProvider);
-    // });
     if (verificationResult != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         // Clear the result after showing
@@ -164,7 +162,7 @@ class _KycScreenState extends ConsumerState<KycScreen> {
 
     return Scaffold(
       appBar: const CustomAppbar(title: "KYC Verification"),
-      backgroundColor: scaffoldBackgroundColor,
+      backgroundColor: Colors.white,
       body: Stack(
         children: [
           kycAsyncValue.when(
@@ -331,7 +329,6 @@ class _KycScreenState extends ConsumerState<KycScreen> {
     required int levelNumber,
     String? errorMessage,
     bool isEnabled = true,
-    // REMOVED: isEnabled parameter - all sections are always editable
   }) {
     final sectionItems =
         kycFields.where((item) => item['section'] == sectionKey).toList();
@@ -358,7 +355,7 @@ class _KycScreenState extends ConsumerState<KycScreen> {
 
     return Container(
       decoration: BoxDecoration(
-        color: scaffoldBackgroundColor,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(16.r),
         border: Border.all(
           color: isEnabled ? Colors.grey.shade300 : Colors.grey.shade200,
@@ -646,7 +643,6 @@ class _KycScreenState extends ConsumerState<KycScreen> {
     int levelNumber,
   ) async {
     print('_requestLevelVerification CALLED');
-    print('_requestLevelVerification CALLED');
     final verificationController = ref.read(
       verificationControllerProvider.notifier,
     );
@@ -664,9 +660,7 @@ class _KycScreenState extends ConsumerState<KycScreen> {
         );
 
     try {
-      print('levelNumber');
-      print('levelNumber');
-      print(levelNumber);
+      print('levelNumber: $levelNumber');
       final result =
           levelNumber == 1
               ? await verificationController.submitLevelOneVerification()
@@ -705,7 +699,6 @@ class _KycScreenState extends ConsumerState<KycScreen> {
   }
 
   // --- DIALOGS IMPLEMENTATION ---
-  // [Keep all your existing dialog methods exactly as they are]
   Future<void> _showDataInputDialog(
     BuildContext context,
     String title,
@@ -746,7 +739,7 @@ class _KycScreenState extends ConsumerState<KycScreen> {
           builder: (context, setDialogState) {
             bool isFieldFilled = controller.text.trim().isNotEmpty;
             final notifier = ref.read(kycStatusNotifierProvider.notifier);
-            bool localLoading = false;
+            // bool localLoading = false;
 
             return AlertDialog(
               shape: RoundedRectangleBorder(
@@ -762,104 +755,98 @@ class _KycScreenState extends ConsumerState<KycScreen> {
                         : TextInputType.streetAddress,
                 onChanged: (value) {
                   setDialogState(() {
-                    isFieldFilled = value.trim().isNotEmpty == true;
+                    isFieldFilled = value.trim().isNotEmpty;
                   });
                 },
               ),
               actions: <Widget>[
                 TextButton(
-                  onPressed:
-                      localLoading
-                          ? null
-                          : () => Navigator.of(dialogContext).pop(),
-                  child: AppText.body('Cancel', color: black),
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: AppText.body('Cancel', color: Colors.grey),
                 ),
-                ElevatedButton(
-                  onPressed:
-                      localLoading || !isFieldFilled
-                          ? null
-                          : () async {
-                            if (controller.text.trim().isEmpty) {
-                              ref
-                                  .read(notificationNotifierProvider.notifier)
-                                  .show(
-                                    const NotificationData(
-                                      title: 'Error!',
-                                      message: 'Field cannot be empty.',
-                                      color: Colors.red,
-                                      icon: Icons.info_outline,
-                                    ),
-                                  );
-                              return;
-                            }
-
-                            setDialogState(() {
-                              localLoading = true;
-                            });
-
-                            try {
-                              final result = await notifier.updateKycField(
-                                fieldKey: keyName,
-                                textValue: controller.text.trim(),
-                                combinedData: null,
-                              );
-
-                              setDialogState(() {
-                                localLoading = false;
-                              });
-
-                              if (result.contains('success')) {
-                                Navigator.of(dialogContext).pop();
+                SizedBox(
+                  width: 120.w,
+                  child: AppButton.primary(
+                    title: localLoading ? "Submitting..." : "Submit",
+                    onTap:
+                        localLoading || !isFieldFilled
+                            ? null
+                            : () async {
+                              if (controller.text.trim().isEmpty) {
                                 ref
                                     .read(notificationNotifierProvider.notifier)
                                     .show(
-                                      NotificationData(
-                                        title: 'Success!',
-                                        message: result,
-                                        color: Colors.green,
-                                        icon: Icons.check,
+                                      const NotificationData(
+                                        title: 'Error!',
+                                        message: 'Field cannot be empty.',
+                                        color: Colors.red,
+                                        icon: Icons.info_outline,
                                       ),
                                     );
-                              } else {
+                                return;
+                              }
+
+                              setDialogState(() {
+                                localLoading = true;
+                              });
+
+                              try {
+                                final result = await notifier.updateKycField(
+                                  fieldKey: keyName,
+                                  textValue: controller.text.trim(),
+                                  combinedData: null,
+                                );
+
+                                setDialogState(() {
+                                  localLoading = false;
+                                });
+
+                                if (result.contains('success')) {
+                                  Navigator.of(dialogContext).pop();
+                                  ref
+                                      .read(
+                                        notificationNotifierProvider.notifier,
+                                      )
+                                      .show(
+                                        NotificationData(
+                                          title: 'Success!',
+                                          message: result,
+                                          color: Colors.green,
+                                          icon: Icons.check,
+                                        ),
+                                      );
+                                } else {
+                                  ref
+                                      .read(
+                                        notificationNotifierProvider.notifier,
+                                      )
+                                      .show(
+                                        NotificationData(
+                                          title: 'Error!',
+                                          message: 'Update failed: $result',
+                                          color: Colors.red,
+                                          icon: Icons.error,
+                                        ),
+                                      );
+                                }
+                              } catch (e) {
+                                setDialogState(() {
+                                  localLoading = false;
+                                });
+
                                 ref
                                     .read(notificationNotifierProvider.notifier)
                                     .show(
                                       NotificationData(
                                         title: 'Error!',
-                                        message: 'Update failed: $result',
+                                        message: 'Error: $e',
                                         color: Colors.red,
                                         icon: Icons.error,
                                       ),
                                     );
                               }
-                            } catch (e) {
-                              setDialogState(() {
-                                localLoading = false;
-                              });
-
-                              ref
-                                  .read(notificationNotifierProvider.notifier)
-                                  .show(
-                                    NotificationData(
-                                      title: 'Error!',
-                                      message: 'Error: $e',
-                                      color: Colors.red,
-                                      icon: Icons.error,
-                                    ),
-                                  );
-                            }
-                          },
-                  child:
-                      localLoading
-                          ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              color: white,
-                              strokeWidth: 2,
-                            ),
-                          )
-                          : AppText.body('Submit', color: white),
+                            },
+                  ),
                 ),
               ],
             );
@@ -869,7 +856,6 @@ class _KycScreenState extends ConsumerState<KycScreen> {
     );
   }
 
-  // [Keep all other dialog methods exactly as they were...]
   Future<void> _showBirthDateDialog(
     BuildContext context,
     String title,
@@ -890,7 +876,6 @@ class _KycScreenState extends ConsumerState<KycScreen> {
       builder: (BuildContext dialogContext) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
-            bool localLoading = false;
             final notifier = ref.read(kycStatusNotifierProvider.notifier);
 
             final currentDisplayDate =
@@ -899,6 +884,7 @@ class _KycScreenState extends ConsumerState<KycScreen> {
                     : 'Select Date';
 
             return AlertDialog(
+              backgroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20.r),
               ),
@@ -934,86 +920,83 @@ class _KycScreenState extends ConsumerState<KycScreen> {
               ),
               actions: <Widget>[
                 TextButton(
-                  child: AppText.body('Cancel', color: black),
                   onPressed:
                       localLoading
                           ? null
                           : () => Navigator.of(dialogContext).pop(),
+                  child: AppText.body('Cancel', color: black),
                 ),
-                ElevatedButton(
-                  onPressed:
-                      localLoading || selectedDate == null
-                          ? null
-                          : () async {
-                            final dateValue = _formatDate(selectedDate!);
-
-                            setDialogState(() {
-                              localLoading = true;
-                            });
-
-                            try {
-                              final result = await notifier.updateKycField(
-                                fieldKey: 'birth_date',
-                                textValue: dateValue,
-                                combinedData: null,
-                              );
+                SizedBox(
+                  width: 120.w,
+                  child: AppButton.primary(
+                    title: localLoading ? "Submitting..." : "Submit",
+                    onTap:
+                        localLoading || selectedDate == null
+                            ? null
+                            : () async {
+                              final dateValue = _formatDate(selectedDate!);
 
                               setDialogState(() {
-                                localLoading = false;
+                                localLoading = true;
                               });
 
-                              if (result.contains('success')) {
-                                Navigator.of(dialogContext).pop();
-                                ref
-                                    .read(notificationNotifierProvider.notifier)
-                                    .show(
-                                      NotificationData(
-                                        title: 'Success!',
-                                        message: result,
-                                        color: Colors.green,
-                                        icon: Icons.check,
-                                      ),
-                                    );
-                              } else {
+                              try {
+                                final result = await notifier.updateKycField(
+                                  fieldKey: 'birth_date',
+                                  textValue: dateValue,
+                                  combinedData: null,
+                                );
+
+                                setDialogState(() {
+                                  localLoading = false;
+                                });
+
+                                if (result.contains('success')) {
+                                  Navigator.of(dialogContext).pop();
+                                  ref
+                                      .read(
+                                        notificationNotifierProvider.notifier,
+                                      )
+                                      .show(
+                                        NotificationData(
+                                          title: 'Success!',
+                                          message: result,
+                                          color: Colors.green,
+                                          icon: Icons.check,
+                                        ),
+                                      );
+                                } else {
+                                  ref
+                                      .read(
+                                        notificationNotifierProvider.notifier,
+                                      )
+                                      .show(
+                                        NotificationData(
+                                          title: 'Error!',
+                                          message: 'Update failed: $result',
+                                          color: Colors.red,
+                                          icon: Icons.error,
+                                        ),
+                                      );
+                                }
+                              } catch (e) {
+                                setDialogState(() {
+                                  localLoading = false;
+                                });
+
                                 ref
                                     .read(notificationNotifierProvider.notifier)
                                     .show(
                                       NotificationData(
                                         title: 'Error!',
-                                        message: 'Update failed: $result',
+                                        message: 'Error: $e',
                                         color: Colors.red,
                                         icon: Icons.error,
                                       ),
                                     );
                               }
-                            } catch (e) {
-                              setDialogState(() {
-                                localLoading = false;
-                              });
-
-                              ref
-                                  .read(notificationNotifierProvider.notifier)
-                                  .show(
-                                    NotificationData(
-                                      title: 'Error!',
-                                      message: 'Error: $e',
-                                      color: Colors.red,
-                                      icon: Icons.error,
-                                    ),
-                                  );
-                            }
-                          },
-                  child:
-                      localLoading
-                          ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              color: white,
-                              strokeWidth: 2,
-                            ),
-                          )
-                          : AppText.body('Submit', color: white),
+                            },
+                  ),
                 ),
               ],
             );
@@ -1048,8 +1031,6 @@ class _KycScreenState extends ConsumerState<KycScreen> {
                 selectedState != null &&
                 selectedCity != null &&
                 addressController.text.trim().isNotEmpty;
-
-            bool localLoading = false;
             final notifier = ref.read(kycStatusNotifierProvider.notifier);
 
             final List<String> availableCities =
@@ -1079,6 +1060,7 @@ class _KycScreenState extends ConsumerState<KycScreen> {
             }
 
             return AlertDialog(
+              backgroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20.r),
               ),
@@ -1126,104 +1108,101 @@ class _KycScreenState extends ConsumerState<KycScreen> {
               ),
               actions: <Widget>[
                 TextButton(
-                  child: AppText.body('Cancel', color: black),
                   onPressed:
                       localLoading
                           ? null
                           : () => Navigator.of(dialogContext).pop(),
+                  child: AppText.body('Cancel', color: black),
                 ),
-                ElevatedButton(
-                  onPressed:
-                      localLoading || !areAllFieldsFilled
-                          ? null
-                          : () async {
-                            if (selectedState == null ||
-                                selectedCity == null ||
-                                addressController.text.trim().isEmpty) {
-                              ref
-                                  .read(notificationNotifierProvider.notifier)
-                                  .show(
-                                    NotificationData(
-                                      title: 'Error!',
-                                      message:
-                                          'All address fields are required.',
-                                      color: Colors.red,
-                                      icon: Icons.error,
-                                    ),
-                                  );
-                              return;
-                            }
-
-                            setDialogState(() {
-                              localLoading = true;
-                            });
-
-                            try {
-                              final result = await notifier.updateKycField(
-                                fieldKey: 'homeaddress',
-                                combinedData: {
-                                  'state': selectedState!,
-                                  'city': selectedCity!,
-                                  'address': addressController.text.trim(),
-                                },
-                              );
-
-                              setDialogState(() {
-                                localLoading = false;
-                              });
-
-                              if (result.contains('success')) {
-                                Navigator.of(dialogContext).pop();
-                                ref
-                                    .read(notificationNotifierProvider.notifier)
-                                    .show(
-                                      NotificationData(
-                                        title: 'Success!',
-                                        message: result,
-                                        color: Colors.green,
-                                        icon: Icons.check,
-                                      ),
-                                    );
-                              } else {
+                SizedBox(
+                  width: 120.w,
+                  child: AppButton.primary(
+                    title: localLoading ? "Submitting..." : "Submit",
+                    onTap:
+                        localLoading || !areAllFieldsFilled
+                            ? null
+                            : () async {
+                              if (selectedState == null ||
+                                  selectedCity == null ||
+                                  addressController.text.trim().isEmpty) {
                                 ref
                                     .read(notificationNotifierProvider.notifier)
                                     .show(
                                       NotificationData(
                                         title: 'Error!',
-                                        message: 'Update failed: $result',
+                                        message:
+                                            'All address fields are required.',
+                                        color: Colors.red,
+                                        icon: Icons.error,
+                                      ),
+                                    );
+                                return;
+                              }
+
+                              setDialogState(() {
+                                localLoading = true;
+                              });
+
+                              try {
+                                final result = await notifier.updateKycField(
+                                  fieldKey: 'homeaddress',
+                                  combinedData: {
+                                    'state': selectedState!,
+                                    'city': selectedCity!,
+                                    'address': addressController.text.trim(),
+                                  },
+                                );
+
+                                setDialogState(() {
+                                  localLoading = false;
+                                });
+
+                                if (result.contains('success')) {
+                                  Navigator.of(dialogContext).pop();
+                                  ref
+                                      .read(
+                                        notificationNotifierProvider.notifier,
+                                      )
+                                      .show(
+                                        NotificationData(
+                                          title: 'Success!',
+                                          message: result,
+                                          color: Colors.green,
+                                          icon: Icons.check,
+                                        ),
+                                      );
+                                } else {
+                                  ref
+                                      .read(
+                                        notificationNotifierProvider.notifier,
+                                      )
+                                      .show(
+                                        NotificationData(
+                                          title: 'Error!',
+                                          message: 'Update failed: $result',
+                                          color: Colors.red,
+                                          icon: Icons.error,
+                                        ),
+                                      );
+                                }
+                              } catch (e) {
+                                setDialogState(() {
+                                  localLoading = false;
+                                });
+
+                                ref
+                                    .read(notificationNotifierProvider.notifier)
+                                    .show(
+                                      NotificationData(
+                                        title: 'Error!',
+                                        message: 'Error: $e',
                                         color: Colors.red,
                                         icon: Icons.error,
                                       ),
                                     );
                               }
-                            } catch (e) {
-                              setDialogState(() {
-                                localLoading = false;
-                              });
-
-                              ref
-                                  .read(notificationNotifierProvider.notifier)
-                                  .show(
-                                    NotificationData(
-                                      title: 'Error!',
-                                      message: 'Error: $e',
-                                      color: Colors.red,
-                                      icon: Icons.error,
-                                    ),
-                                  );
-                            }
-                          },
-                  child:
-                      localLoading
-                          ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              color: white,
-                              strokeWidth: 2,
-                            ),
-                          )
-                          : AppText.body('Submit', color: white),
+                            },
+                  ),
                 ),
               ],
             );
@@ -1245,10 +1224,10 @@ class _KycScreenState extends ConsumerState<KycScreen> {
       builder: (BuildContext dialogContext) {
         return StatefulBuilder(
           builder: (BuildContext context, StateSetter setDialogState) {
-            bool localLoading = false;
             final notifier = ref.read(kycStatusNotifierProvider.notifier);
 
             return AlertDialog(
+              backgroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20.r),
               ),
@@ -1320,85 +1299,82 @@ class _KycScreenState extends ConsumerState<KycScreen> {
               ),
               actions: <Widget>[
                 TextButton(
-                  child: AppText.body('Cancel', color: black),
                   onPressed:
                       localLoading
                           ? null
                           : () => Navigator.of(dialogContext).pop(),
+                  child: AppText.body('Cancel', color: black),
                 ),
-                ElevatedButton(
-                  onPressed:
-                      localLoading || pickedImageFile == null
-                          ? null
-                          : () async {
-                            setDialogState(() {
-                              localLoading = true;
-                            });
-
-                            try {
-                              final result = await notifier.updateKycField(
-                                fieldKey: keyName,
-                                imageFile: pickedImageFile!,
-                                combinedData: null,
-                              );
-
+                SizedBox(
+                  width: 120.w,
+                  child: AppButton.primary(
+                    title: localLoading ? "Uploading..." : "Upload",
+                    onTap:
+                        localLoading || pickedImageFile == null
+                            ? null
+                            : () async {
                               setDialogState(() {
-                                localLoading = false;
+                                localLoading = true;
                               });
 
-                              if (result.contains('success')) {
+                              try {
+                                final result = await notifier.updateKycField(
+                                  fieldKey: keyName,
+                                  imageFile: pickedImageFile!,
+                                  combinedData: null,
+                                );
+
+                                setDialogState(() {
+                                  localLoading = false;
+                                });
+
+                                if (result.contains('success')) {
+                                  Navigator.of(dialogContext).pop();
+                                  ref
+                                      .read(
+                                        notificationNotifierProvider.notifier,
+                                      )
+                                      .show(
+                                        NotificationData(
+                                          title: 'Success!',
+                                          message: result,
+                                          color: Colors.green,
+                                          icon: Icons.check,
+                                        ),
+                                      );
+                                } else {
+                                  ref
+                                      .read(
+                                        notificationNotifierProvider.notifier,
+                                      )
+                                      .show(
+                                        NotificationData(
+                                          title: 'Error!',
+                                          message: 'Upload failed: $result',
+                                          color: Colors.red,
+                                          icon: Icons.error,
+                                        ),
+                                      );
+                                }
+                              } catch (e) {
+                                setDialogState(() {
+                                  localLoading = false;
+                                });
                                 Navigator.of(dialogContext).pop();
-                                ref
-                                    .read(notificationNotifierProvider.notifier)
-                                    .show(
-                                      NotificationData(
-                                        title: 'Success!',
-                                        message: result,
-                                        color: Colors.green,
-                                        icon: Icons.check,
-                                      ),
-                                    );
-                              } else {
+
                                 ref
                                     .read(notificationNotifierProvider.notifier)
                                     .show(
                                       NotificationData(
                                         title: 'Error!',
-                                        message: 'Upload failed: $result',
+                                        message: 'Upload error: $e',
                                         color: Colors.red,
                                         icon: Icons.error,
                                       ),
                                     );
                               }
-                            } catch (e) {
-                              setDialogState(() {
-                                localLoading = false;
-                              });
-                              Navigator.of(dialogContext).pop();
-
-                              ref
-                                  .read(notificationNotifierProvider.notifier)
-                                  .show(
-                                    NotificationData(
-                                      title: 'Error!',
-                                      message: 'Upload error: $e',
-                                      color: Colors.red,
-                                      icon: Icons.error,
-                                    ),
-                                  );
-                            }
-                          },
-                  child:
-                      localLoading
-                          ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              color: white,
-                              strokeWidth: 2,
-                            ),
-                          )
-                          : AppText.body('Upload', color: Colors.white),
+                            },
+                  ),
                 ),
               ],
             );

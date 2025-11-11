@@ -38,7 +38,7 @@ class _QuickActionCardState extends ConsumerState<QuickActionCard> {
       builder: (_, ref, __) {
         return Container(
           padding: EdgeInsets.symmetric(horizontal: 20.w),
-          height: 85.h,
+          // height: 85.h,
           width: double.infinity,
           decoration: BoxDecoration(
             color: white,

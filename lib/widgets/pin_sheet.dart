@@ -179,7 +179,7 @@ class _PinKeypadState extends State<PinKeypad> with TickerProviderStateMixin {
                       children: [
                         // Handle bar
                         Container(
-                          margin: const EdgeInsets.only(top: 12, bottom: 8),
+                          margin: const EdgeInsets.only(top: 8, bottom: 8),
                           width: 40,
                           height: 4,
                           decoration: BoxDecoration(
@@ -213,7 +213,7 @@ class _PinKeypadState extends State<PinKeypad> with TickerProviderStateMixin {
                                     ],
                                   ],
                                 ),
-                                SizedBox(height: 20.h),
+                                SizedBox(height: 10.h),
 
                                 // PIN dots display with shake animation
                                 AnimatedBuilder(
@@ -330,6 +330,7 @@ class _PinKeypadState extends State<PinKeypad> with TickerProviderStateMixin {
             _buildKeypadButton(
               context,
               Icons.backspace_outlined,
+
               isSpecial: true,
               onTap: _removeDigit,
             ),
@@ -364,7 +365,7 @@ class _PinKeypadState extends State<PinKeypad> with TickerProviderStateMixin {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
         width: 90.w,
-        height: 50.h,
+        height: 40.h,
         decoration: BoxDecoration(
           color: widget.keypadColor ?? white,
           borderRadius: BorderRadius.circular(12),

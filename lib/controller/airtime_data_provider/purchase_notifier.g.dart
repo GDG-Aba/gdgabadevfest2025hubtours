@@ -6,7 +6,7 @@ part of 'purchase_notifier.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$purchaseNotifierHash() => r'6f9a1d02c863eb1aa986e0a1ee4e244fe04eee13';
+String _$purchaseNotifierHash() => r'827109e1da0c42274401ca7e6f7bd8eadb6e77dc';
 
 /// See also [PurchaseNotifier].
 @ProviderFor(PurchaseNotifier)

@@ -58,7 +58,7 @@ class HomeNave extends ConsumerWidget {
             left: 20.w,
             right: 20.w,
             child: Container(
-              height: 75.h,
+              // height: 75.h,
               decoration: BoxDecoration(
                 color: white,
                 borderRadius: BorderRadius.circular(70.r),

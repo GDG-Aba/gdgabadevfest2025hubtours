@@ -6,7 +6,7 @@ part of 'kyc_status_provider.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$kycStatusNotifierHash() => r'21032479e766bb8d32cb21ab9232ba36cee444b4';
+String _$kycStatusNotifierHash() => r'6060b40cab3bb9788e19c11c388965b2eaf1253e';
 
 /// See also [KycStatusNotifier].
 @ProviderFor(KycStatusNotifier)
