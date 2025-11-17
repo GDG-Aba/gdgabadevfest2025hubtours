@@ -35,20 +35,20 @@ class TransactionsList extends StatelessWidget {
                 fontSize: 14.sp,
                 fontWeight: FontWeight.w600,
               ),
-              Row(
-                children: [
-                  Text(
-                    'Sort by',
-                    style: TextStyle(color: Colors.grey[600], fontSize: 14.sp),
-                  ),
-                  SizedBox(width: 4.w),
-                  Icon(
-                    Icons.keyboard_arrow_down,
-                    color: Colors.green,
-                    size: 20,
-                  ),
-                ],
-              ),
+              // Row(
+              //   children: [
+              //     Text(
+              //       'Sort by',
+              //       style: TextStyle(color: Colors.grey[600], fontSize: 14.sp),
+              //     ),
+              //     SizedBox(width: 4.w),
+              //     Icon(
+              //       Icons.keyboard_arrow_down,
+              //       color: Colors.green,
+              //       size: 20,
+              //     ),
+              //   ],
+              // ),
             ],
           ),
 
@@ -69,61 +69,67 @@ class TransactionsList extends StatelessWidget {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          children: [
-                            Icon(
-                              transaction.status == '1'
-                                  ? Icons.arrow_circle_up_rounded
-                                  : Icons.arrow_circle_down_rounded,
-                              color:
-                                  transaction.status == '1'
-                                      ? Colors.green
-                                      : Colors.red,
-                            ),
-                            SizedBox(width: 5),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                SizedBox(
-                                  width: 200,
-                                  child: AppText.body(
-                                    transaction.servicename,
-                                    fontSize: 15.sp,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: 150,
-                                  child: AppText.body(
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    transaction.servicedesc,
-                                    color: textgrey,
-                                    fontSize: 10.sp,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            AppText.body(
-                              "₦${transaction.amount}",
-                              fontSize: 12.sp,
-                            ),
-                            SizedBox(
-                              width: 70,
-                              child: AppText.body(
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                transaction.transref,
-                                color: textgrey,
-                                fontSize: 8.sp,
+                        Expanded(
+                          child: Row(
+                            children: [
+                              Icon(
+                                transaction.status == '1'
+                                    ? Icons.error_outline_outlined
+                                    : Icons.check_circle_outline_outlined,
+                                color:
+                                    transaction.status == '1'
+                                        ? Colors.red
+                                        : Colors.green,
                               ),
-                            ),
-                          ],
+                              SizedBox(width: 5),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    SizedBox(
+                                      // width: 200,
+                                      child: AppText.body(
+                                        transaction.servicename,
+                                        fontSize: 15.sp,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      // width: 150,
+                                      child: AppText.body(
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        transaction.servicedesc,
+                                        color: textgrey,
+                                        fontSize: 10.sp,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              AppText.body(
+                                "₦${transaction.amount}",
+                                fontSize: 12.sp,
+                              ),
+                              SizedBox(
+                                width: 70,
+                                child: AppText.body(
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  transaction.transref,
+                                  color: textgrey,
+                                  fontSize: 8.sp,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),

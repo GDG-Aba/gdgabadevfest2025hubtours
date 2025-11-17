@@ -25,7 +25,7 @@ dependencies:
   go_router: ^15.1.1
   google_fonts: ^6.2.1
   hooks_riverpod: ^2.6.1
-  intl: ^0.19.0
+  intl:
   permission_handler: ^11.4.0
   image: ^4.3.0
   flutter_svg: ^2.0.17
@@ -49,13 +49,16 @@ dependencies:
   riverpod:
   freezed_annotation: ^2.4.1
   json_annotation: ^4.8.1
-  local_auth:
+  local_auth: ^2.3.0
+  pinput: ^5.0.2
   flutter_dotenv:
   firebase_core: ^4.2.0
   firebase_auth: ^6.1.1
   cloud_firestore: ^6.0.3
   firebase_messaging: ^16.0.3
   flutter_local_notifications: ^19.4.2
+  local_auth_android: ^1.0.52
+  local_auth_ios: ^1.1.7
 
 dev_dependencies:
   flutter_test:

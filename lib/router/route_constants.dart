@@ -27,6 +27,7 @@ const String fundWalletScreen = "fundWallet";
 const String transactionScreen = "transaction";
 const String createcard = "CardCreationScreen";
 const String successScreen = "success";
+const String authScannerScreen = "authScannerScreen";
 const String referralEarningScreen = "referralEarning";
 const String boostSocialsScreen = "boostSocials";
 const String termsAndConditonScreen = "termsAndCondition";

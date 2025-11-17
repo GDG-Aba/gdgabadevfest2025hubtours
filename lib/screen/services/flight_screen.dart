@@ -143,6 +143,32 @@ class _FlightBookingScreenState extends State<FlightBookingScreen>
   }
 
   Widget _buildForm() {
+    void showComingSoonPopup() {
+      showDialog(
+        context: context,
+        builder: (context) {
+          return AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            title: const Text(
+              "Coming Soon",
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            content: const Text(
+              "This feature is not active currently. Please check back soon!",
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text("OK"),
+              ),
+            ],
+          );
+        },
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -251,7 +277,12 @@ class _FlightBookingScreenState extends State<FlightBookingScreen>
 
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: AppButton.primary(title: "Continue"),
+            child: AppButton.primary(
+              title: "Continue",
+              onTap: () {
+                showComingSoonPopup();
+              },
+            ),
           ),
           SizedBox(height: 16),
         ],

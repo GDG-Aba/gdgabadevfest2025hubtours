@@ -35,6 +35,32 @@ class _ESimScreenState extends State<ESimScreen> {
 
   @override
   Widget build(BuildContext context) {
+    void _showComingSoonPopup() {
+      showDialog(
+        context: context,
+        builder: (context) {
+          return AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            title: Text(
+              "Coming Soon",
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            content: Text(
+              "This feature is not active currently. Please check back soon!",
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text("OK"),
+              ),
+            ],
+          );
+        },
+      );
+    }
+
     return Scaffold(
       backgroundColor: scaffoldBackgroundColor,
       appBar: CustomAppbar(title: "E-sim"),
@@ -124,7 +150,12 @@ class _ESimScreenState extends State<ESimScreen> {
               SizedBox(height: 40.h),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: AppButton.primary(title: "Pay"),
+                child: AppButton.primary(
+                  title: "Pay",
+                  onTap: () {
+                    _showComingSoonPopup();
+                  },
+                ),
               ),
             ],
           ),

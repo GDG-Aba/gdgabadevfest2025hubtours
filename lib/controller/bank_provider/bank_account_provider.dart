@@ -11,7 +11,8 @@ part 'bank_account_provider.g.dart';
 @Riverpod(keepAlive: true)
 class BankAccountNotifier extends _$BankAccountNotifier {
   // Base URL for the bank account details endpoint
-  static const String _apiUrl = 'http://127.0.0.1:8000/updatebankaccount';
+  static const String _apiUrl =
+      'https://maxplug.sharpshopper.ng/updatebankaccount';
 
   @override
   Future<BankAccountData> build() async {
@@ -70,6 +71,10 @@ class BankAccountNotifier extends _$BankAccountNotifier {
     required String bankName,
     required String accountNumber,
   }) async {
+    print('updateDetails CALLED');
+    print(accountName);
+    print(bankName);
+    print(accountNumber);
     final dio = ref.read(authenticatedDioProvider);
 
     final payload = {
@@ -77,10 +82,15 @@ class BankAccountNotifier extends _$BankAccountNotifier {
       'bankName': bankName,
       'accountNumber': accountNumber,
     };
+    final response = await dio.post(_apiUrl, data: payload);
+    print('response');
+    print(response);
 
     try {
       // 1. Make the POST request
       final response = await dio.post(_apiUrl, data: payload);
+      print('response');
+      print(response);
       final data = response.data;
 
       // 2. Check the response status

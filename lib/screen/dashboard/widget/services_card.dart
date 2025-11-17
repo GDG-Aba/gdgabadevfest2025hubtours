@@ -122,29 +122,29 @@ class ServicesCard extends ConsumerWidget {
 class MoreServicesCard extends ConsumerWidget {
   MoreServicesCard({super.key});
 
-  List<String> icons = [examIcon, boostIcon];
+  // List<String> icons = [examIcon, boostIcon];
   // List<String> icons = [eSimIcon, flightIcon, examIcon, scheduleIcon];
 
-  List<String> label = ["Exam pin", "Boost"];
-  // List<String> label = ["E-sim", "Flight", "Exam pin", "Airtime swap"];
-
-  List<String> routes = [
-    // eSimScreen,
-    // flightScreen,
-    buyExamPinScreen, boostSocialsScreen,
-    // scheduleOrderScreen,
-  ];
-
-  // List<String> icons = [eSimIcon, flightIcon, examIcon, scheduleIcon];
-
+  // // List<String> label = ["Exam pin", "Boost"];
   // List<String> label = ["E-sim", "Flight", "Exam pin", "Airtime swap"];
 
   // List<String> routes = [
-  //   eSimScreen,
-  //   flightScreen,
-  //   buyExamPinScreen,
-  //   scheduleOrderScreen,
+  //   // eSimScreen,
+  //   // flightScreen,
+  //   buyExamPinScreen, boostSocialsScreen,
+  //   // scheduleOrderScreen,
   // ];
+
+  List<String> icons = [eSimIcon, flightIcon, examIcon, scheduleIcon];
+
+  List<String> label = ["E-sim", "Flight", "Exam pin"];
+
+  List<String> routes = [
+    eSimScreen,
+    flightScreen,
+    buyExamPinScreen,
+    swapAirtimeScreen,
+  ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -164,8 +164,8 @@ class MoreServicesCard extends ConsumerWidget {
         ],
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: List.generate(2, (index) {
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: List.generate(3, (index) {
           return InkWell(
             onTap: () {
               ref.read(routerProvider).pushNamed(routes[index]);
@@ -208,11 +208,11 @@ class MoreServicesCard extends ConsumerWidget {
 class MoreServicesCard2 extends ConsumerWidget {
   MoreServicesCard2({super.key});
 
-  List<String> icons = [boostIcon];
-  // List<String> icons = [bulkSmsIcon, airtimeSwapIcon, boostIcon];
+  // List<String> icons = [boostIcon];
+  List<String> icons = [bulkSmsIcon, airtimeSwapIcon, boostIcon];
 
-  List<String> label = ["Boost"];
-  // List<String> label = ["Bulk sms", "Airtime swap", "Boost"];
+  // List<String> label = ["Boost"];
+  List<String> label = ["Bulk sms", "Airtime swap", "Boost"];
 
   List<String> routes = [bulkSmsScreen, swapAirtimeScreen, boostSocialsScreen];
 
@@ -235,7 +235,7 @@ class MoreServicesCard2 extends ConsumerWidget {
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: List.generate(0, (index) {
+        children: List.generate(3, (index) {
           return InkWell(
             onTap: () {
               ref.read(routerProvider).pushNamed(routes[index]);

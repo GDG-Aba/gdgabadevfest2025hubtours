@@ -109,8 +109,8 @@ final bankListProvider = FutureProvider.autoDispose<List<BankModel>>((
     // Use the custom Dio instance from apiServiceProvider
     final dio = ref.read(apiServiceProvider);
     final response = await dio.get('https://maxplug.xyz/bank.json?v1.1.2');
-    print('Bank List Response:');
-    print(response.data);
+    // print('Bank List Response:');
+    // print(response.data);
 
     // Parse the response structure which is a Map with a 'data' key
     if (response.statusCode == 200 && response.data is Map<String, dynamic>) {
@@ -156,8 +156,8 @@ class TransferNotifier extends StateNotifier<TransferState> {
       final body = {"bankCode": bankCode, "accountNumber": accountNumber};
 
       final response = await dio.post(url, data: body);
-      print('Verification Response:');
-      print(response.data);
+      // print('Verification Response:');
+      // print(response.data);
 
       final jsonResponse = response.data as Map<String, dynamic>?;
 

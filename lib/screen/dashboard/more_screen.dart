@@ -17,7 +17,7 @@ class MoreScreen extends StatelessWidget {
           children: [
             MoreServicesCard(),
             SizedBox(height: 30),
-            // MoreServicesCard2(),
+            MoreServicesCard2(),
           ],
         ),
       ),

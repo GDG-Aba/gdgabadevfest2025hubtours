@@ -13,6 +13,7 @@ import 'package:maxplug/utils/text.dart';
 import 'package:maxplug/widgets/app_button.dart';
 import 'package:maxplug/widgets/app_text_field.dart';
 import 'package:maxplug/widgets/back_button.dart';
+import 'package:maxplug/widgets/app_animations.dart'; // Import the animation set
 
 class RegisterScreen2 extends ConsumerStatefulWidget {
   const RegisterScreen2({super.key});
@@ -21,7 +22,9 @@ class RegisterScreen2 extends ConsumerStatefulWidget {
   ConsumerState<RegisterScreen2> createState() => _RegisterScreen2State();
 }
 
-class _RegisterScreen2State extends ConsumerState<RegisterScreen2> {
+class _RegisterScreen2State extends ConsumerState<RegisterScreen2>
+    with SingleTickerProviderStateMixin {
+  // 1. Add Ticker Provider
   String? selectedState;
   final TextEditingController pinController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
@@ -30,7 +33,13 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2> {
   final TextEditingController referralController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
+  // Animation setup
+  late AnimationController _controller;
+  // A local map to store API errors
+  Map<String, List<String>> _apiErrors = {};
+
   final List<String> nigerianStates = [
+    // ... (Nigerian states list remains the same)
     "Abia",
     "Adamawa",
     "Akwa Ibom",
@@ -70,6 +79,26 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2> {
     "Zamfara",
   ];
 
+  @override
+  void initState() {
+    _controller = AnimationController(
+      duration: const Duration(milliseconds: 1000), // Total animation time
+      vsync: this,
+    )..forward(); // Start animation immediately
+
+    super.initState();
+    // Add a listener to reset the pin error when the user starts typing
+    pinController.addListener(() {
+      if (_apiErrors.containsKey('accesspin')) {
+        setState(() {
+          _apiErrors.remove('accesspin');
+        });
+      }
+    });
+    // Add similar listeners for other fields if needed
+  }
+
+  // ... (_showStatePicker method remains the same)
   void _showStatePicker() {
     showModalBottomSheet(
       context: context,
@@ -167,27 +196,9 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2> {
     );
   }
 
-  // A local map to store API errors
-  Map<String, List<String>> _apiErrors = {};
-
-  @override
-  void initState() {
-    super.initState();
-    // Add a listener to reset the pin error when the user starts typing
-    pinController.addListener(() {
-      if (_apiErrors.containsKey('accesspin')) {
-        setState(() {
-          _apiErrors.remove('accesspin');
-        });
-      }
-    });
-    // Add similar listeners for other fields if needed
-  }
-
-  
-
   @override
   void dispose() {
+    _controller.dispose();
     pinController.dispose();
     passwordController.dispose();
     confirmPasswordController.dispose();
@@ -200,7 +211,7 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2> {
     // Watch the provider to trigger a rebuild on state change
     final signupState = ref.watch(signupNotifierProvider);
 
-    // Use a listener to handle side effects and update the local error map
+    // ... (ref.listen block remains the same)
     ref.listen<SignupState>(signupNotifierProvider, (previous, current) {
       if (current is SignupSuccess) {
         // ref.read(routerProvider).pushNamed(otpVerificationScreen);
@@ -253,7 +264,11 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2> {
         scrolledUnderElevation: 0,
         backgroundColor: scaffoldBackgroundColor,
         elevation: 0,
-        leading: CustomBackButton(),
+        leading: AnimationSet.fadeIn(
+          controller: _controller,
+          delayInSeconds: 0.0,
+          child: CustomBackButton(),
+        ),
       ),
       body: Stack(
         children: [
@@ -266,228 +281,294 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2> {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     SizedBox(height: 30.h),
-                    AppText.body(
-                      "Register",
-                      fontSize: 30.sp,
-                      color: black,
-                      fontWeight: FontWeight.w700,
+
+                    // Animation 1: Title
+                    AnimationSet.fadeSlideIn(
+                      controller: _controller,
+                      delayInSeconds: 0.1,
+                      begin: const Offset(0, 0.2),
+                      child: AppText.body(
+                        "Register",
+                        fontSize: 30.sp,
+                        color: black,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     SizedBox(height: 6.h),
-                    AppText.body(
-                      "Complete your registration",
-                      fontSize: 12.sp,
-                      color: grey,
-                      fontWeight: FontWeight.w500,
+
+                    // Animation 2: Subtitle
+                    AnimationSet.fadeSlideIn(
+                      controller: _controller,
+                      delayInSeconds: 0.2,
+                      begin: const Offset(0, 0.2),
+                      child: AppText.body(
+                        "Complete your registration",
+                        fontSize: 12.sp,
+                        color: grey,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                     SizedBox(height: 16.h),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          height: 6.h,
-                          width: 30.w,
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade300,
-                            borderRadius: BorderRadius.circular(3.r),
+
+                    // Animation 3: Step indicator
+                    AnimationSet.fadeIn(
+                      controller: _controller,
+                      delayInSeconds: 0.3,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            height: 6.h,
+                            width: 30.w,
+                            decoration: BoxDecoration(
+                              color: Colors.grey.shade300,
+                              borderRadius: BorderRadius.circular(3.r),
+                            ),
                           ),
-                        ),
-                        SizedBox(width: 8.w),
-                        Container(
-                          height: 6.h,
-                          width: 30.w,
-                          decoration: BoxDecoration(
-                            color: secondary,
-                            borderRadius: BorderRadius.circular(3.r),
+                          SizedBox(width: 8.w),
+                          Container(
+                            height: 6.h,
+                            width: 30.w,
+                            decoration: BoxDecoration(
+                              color: secondary,
+                              borderRadius: BorderRadius.circular(3.r),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                     SizedBox(height: 40.h),
-                    GestureDetector(
-                      onTap: _showStatePicker,
-                      child: Container(
-                        height: 53.h,
-                        padding: EdgeInsets.symmetric(horizontal: 16.w),
-                        decoration: BoxDecoration(
-                          color: lightGrey,
-                          borderRadius: BorderRadius.circular(15.r),
-                          border: Border.all(
-                            color:
-                                selectedState != null
-                                    ? secondary.withOpacity(0.5)
-                                    : lightGrey,
-                            width: 2,
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: AppText.body(
-                                selectedState ?? "Select State",
-                                fontSize: 14.sp,
-                                color:
-                                    selectedState != null ? black : Colors.grey,
-                                fontWeight: FontWeight.normal,
-                              ),
-                            ),
-                            Icon(
-                              Icons.keyboard_arrow_down,
+
+                    // Animation 4: State Selector
+                    AnimationSet.slideIn(
+                      controller: _controller,
+                      delayInSeconds: 0.4,
+                      begin: const Offset(0, 0.1),
+                      child: GestureDetector(
+                        onTap: _showStatePicker,
+                        child: Container(
+                          height: 53.h,
+                          padding: EdgeInsets.symmetric(horizontal: 16.w),
+                          decoration: BoxDecoration(
+                            color: lightGrey,
+                            borderRadius: BorderRadius.circular(15.r),
+                            border: Border.all(
                               color:
                                   selectedState != null
-                                      ? secondary
-                                      : Colors.grey,
-                              size: 24.sp,
+                                      ? secondary.withOpacity(0.5)
+                                      : lightGrey,
+                              width: 2,
                             ),
-                          ],
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: AppText.body(
+                                  selectedState ?? "Select State",
+                                  fontSize: 14.sp,
+                                  color:
+                                      selectedState != null
+                                          ? black
+                                          : Colors.grey,
+                                  fontWeight: FontWeight.normal,
+                                ),
+                              ),
+                              Icon(
+                                Icons.keyboard_arrow_down,
+                                color:
+                                    selectedState != null
+                                        ? secondary
+                                        : Colors.grey,
+                                size: 24.sp,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                     SizedBox(height: 16.h),
-                    AppTextField1(
-                      controller: pinController,
-                      hint: "Pin",
-                      isPassword: true,
 
-                      keyboardType: TextInputType.number,
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Pin is required';
-                        }
-                        // if (value.length < 4) {
-                        //   return 'Pin must be at least 4 digits';
-                        // }
-                        // Check for API errors
+                    // Animation 5: Pin Field
+                    AnimationSet.slideIn(
+                      controller: _controller,
+                      delayInSeconds: 0.5,
+                      begin: const Offset(0, 0.1),
+                      child: AppTextField1(
+                        controller: pinController,
+                        hint: "Pin",
+                        isPassword: true,
 
-                        if (_apiErrors.containsKey('accesspin')) {
-                          // return _apiErrors['accesspin']!.first;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(_apiErrors['accesspin']!.first),
-                            ),
-                          );
-                        }
-                        return null;
-                      },
-                    ),
-                    SizedBox(height: 16.h),
-                    AppTextField1(
-                      controller: passwordController,
-                      hint: "Password",
-                      isPassword: true,
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Password is required';
-                        }
-                        if (value.length < 6) {
-                          return 'Password must be at least 6 characters';
-                        }
-                        if (_apiErrors.containsKey('password')) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(_apiErrors['password']!.first),
-                            ),
-                          );
-                        }
-                        return null;
-                      },
-                    ),
-                    SizedBox(height: 16.h),
-                    AppTextField1(
-                      controller: confirmPasswordController,
-                      hint: "Confirm Password",
-                      isPassword: true,
-                      validator: (value) {
-                        if (value != passwordController.text) {
-                          return 'Passwords do not match';
-                        }
-                        if (_apiErrors.containsKey('password_confirmation')) {
-                          // return _apiErrors['password_confirmation']!.first;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                _apiErrors['password_confirmation']!.first,
+                        keyboardType: TextInputType.number,
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Pin is required';
+                          }
+
+                          if (_apiErrors.containsKey('accesspin')) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(_apiErrors['accesspin']!.first),
                               ),
-                            ),
-                          );
-                        }
-                        return null;
-                      },
+                            );
+                          }
+                          return null;
+                        },
+                      ),
                     ),
                     SizedBox(height: 16.h),
-                    AppTextField1(
-                      controller: referralController,
-                      hint: "Referral Code (Optional)",
-                      validator: (value) {
-                        if (_apiErrors.containsKey('referral_code')) {
-                          // return _apiErrors['referral_code']!.first;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(_apiErrors['referral_code']!.first),
-                            ),
-                          );
-                        }
-                        return null;
-                      },
+
+                    // Animation 6: Password Field
+                    AnimationSet.slideIn(
+                      controller: _controller,
+                      delayInSeconds: 0.6,
+                      begin: const Offset(0, 0.1),
+                      child: AppTextField1(
+                        controller: passwordController,
+                        hint: "Password",
+                        isPassword: true,
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Password is required';
+                          }
+                          if (value.length < 6) {
+                            return 'Password must be at least 6 characters';
+                          }
+                          if (_apiErrors.containsKey('password')) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(_apiErrors['password']!.first),
+                              ),
+                            );
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
+                    SizedBox(height: 16.h),
+
+                    // Animation 7: Confirm Password Field
+                    AnimationSet.slideIn(
+                      controller: _controller,
+                      delayInSeconds: 0.7,
+                      begin: const Offset(0, 0.1),
+                      child: AppTextField1(
+                        controller: confirmPasswordController,
+                        hint: "Confirm Password",
+                        isPassword: true,
+                        validator: (value) {
+                          if (value != passwordController.text) {
+                            return 'Passwords do not match';
+                          }
+                          if (_apiErrors.containsKey('password_confirmation')) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  _apiErrors['password_confirmation']!.first,
+                                ),
+                              ),
+                            );
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
+                    SizedBox(height: 16.h),
+
+                    // Animation 8: Referral Field
+                    AnimationSet.slideIn(
+                      controller: _controller,
+                      delayInSeconds: 0.8,
+                      begin: const Offset(0, 0.1),
+                      child: AppTextField1(
+                        controller: referralController,
+                        hint: "Referral Code (Optional)",
+                        validator: (value) {
+                          if (_apiErrors.containsKey('referral_code')) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  _apiErrors['referral_code']!.first,
+                                ),
+                              ),
+                            );
+                          }
+                          return null;
+                        },
+                      ),
                     ),
                     SizedBox(height: 30.h),
-                    SizedBox(
-                      width: 309.w,
-                      child: AppButton.primary(
-                        title:
-                            signupState is SignupLoading
-                                ? "Loading..."
-                                : "Create account",
-                        onTap:
-                            // Only disable button when loading
-                            signupState is SignupLoading
-                                ? null
-                                : () {
-                                  if (_formKey.currentState!.validate()) {
-                                    if (selectedState == null) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            'Please select your state',
+
+                    // Animation 9: Create Account Button
+                    AnimationSet.fadeSlideIn(
+                      controller: _controller,
+                      delayInSeconds: 0.9,
+                      begin: const Offset(0, 0.2),
+                      child: SizedBox(
+                        width: 309.w,
+                        child: AppButton.primary(
+                          title:
+                              signupState is SignupLoading
+                                  ? "Loading..."
+                                  : "Create account",
+                          onTap:
+                              // Only disable button when loading
+                              signupState is SignupLoading
+                                  ? null
+                                  : () {
+                                    if (_formKey.currentState!.validate()) {
+                                      if (selectedState == null) {
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'Please select your state',
+                                            ),
                                           ),
-                                        ),
-                                      );
-                                      return;
-                                    }
-                                    ref
-                                        .read(signupNotifierProvider.notifier)
-                                        .submitSignup(
-                                          selectedState: selectedState!,
-                                          pin: pinController.text,
-                                          password: passwordController.text,
-                                          confirmPassword:
-                                              confirmPasswordController.text,
-                                          referralCode: referralController.text,
                                         );
-                                  }
-                                },
+                                        return;
+                                      }
+                                      ref
+                                          .read(signupNotifierProvider.notifier)
+                                          .submitSignup(
+                                            selectedState: selectedState!,
+                                            pin: pinController.text,
+                                            password: passwordController.text,
+                                            confirmPassword:
+                                                confirmPasswordController.text,
+                                            referralCode:
+                                                referralController.text,
+                                          );
+                                    }
+                                  },
+                        ),
                       ),
                     ),
                     SizedBox(height: 24.h),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        AppText.body(
-                          "Already have an account? ",
-                          color: Colors.grey,
-                        ),
-                        GestureDetector(
-                          onTap: () {
-                            ref.read(routerProvider).pushNamed(loginScreen);
-                          },
-                          child: AppText.body(
-                            "Login Now",
-                            fontWeight: FontWeight.bold,
-                            color: Colors.black,
+
+                    // Animation 10: Login link
+                    AnimationSet.fadeIn(
+                      controller: _controller,
+                      delayInSeconds: 1.0,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          AppText.body(
+                            "Already have an account? ",
+                            color: Colors.grey,
                           ),
-                        ),
-                      ],
+                          GestureDetector(
+                            onTap: () {
+                              ref.read(routerProvider).pushNamed(loginScreen);
+                            },
+                            child: AppText.body(
+                              "Login Now",
+                              fontWeight: FontWeight.bold,
+                              color: Colors.black,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),

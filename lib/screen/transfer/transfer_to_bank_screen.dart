@@ -243,7 +243,7 @@ class _TransferToBankState extends ConsumerState<TransferToBank> {
     print('Transfer response: $response');
 
     // 2. Handle successful transfer: navigate and then clear state
-    if (response.status == "200") {
+    if (response.status == "success") {
       // Navigate to the success screen
       ref
           .read(routerProvider)
@@ -259,6 +259,16 @@ class _TransferToBankState extends ConsumerState<TransferToBank> {
         selectedBank = null;
         selectedAmountIndex = null;
       });
+      ref
+          .read(notificationNotifierProvider.notifier)
+          .show(
+            NotificationData(
+              title: "Transfer Successfull!",
+              message: response.message,
+              color: Colors.red,
+              icon: Icons.error,
+            ),
+          );
       // Also reset the provider state (clears verifiedAccountName)
       transferNotifier.resetState();
     } else {

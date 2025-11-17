@@ -6,6 +6,8 @@ import 'package:maxplug/constants/constants.dart';
 import 'package:maxplug/router/app_router.dart';
 import 'package:maxplug/router/route_constants.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:local_auth/local_auth.dart';
+import 'package:maxplug/widgets/app_animations.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
@@ -17,72 +19,17 @@ class SplashScreen extends ConsumerStatefulWidget {
 class _SplashScreenState extends ConsumerState<SplashScreen>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
-  late Animation<double> _fadeAnimation;
-  late Animation<Offset> _slideAnimation;
-  late Animation<double> _scaleAnimation;
-
   final storage = const FlutterSecureStorage();
+  final LocalAuthentication auth = LocalAuthentication();
 
   @override
   void initState() {
-    super.initState();
-
     _controller = AnimationController(
       duration: const Duration(milliseconds: 1500),
       vsync: this,
-    );
-
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.0, 0.8, curve: Curves.easeInOut),
-      ),
-    );
-
-    _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 0.5),
-      end: Offset.zero,
-    ).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.2, 1.0, curve: Curves.easeOutCubic),
-      ),
-    );
-
-    _scaleAnimation = Tween<double>(begin: 0.8, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.0, 0.8, curve: Curves.easeOutCubic),
-      ),
-    );
-
-    _controller.forward();
-
-    // 🔹 Check auth state after animation finishes
-    _controller.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        Future.delayed(const Duration(milliseconds: 800), () {
-          _checkLoginStatus();
-        });
-      }
-    });
-  }
-
-  Future<void> _checkLoginStatus() async {
-    final token = await storage.read(key: 'access_token');
-
-    // Add small delay for smooth transition
-    await Future.delayed(const Duration(milliseconds: 300));
-
-    if (!mounted) return;
-
-    if (token != null && token.isNotEmpty) {
-      // ✅ User logged in before — Go to dashboard
-      ref.read(routerProvider).goNamed(homeNav);
-    } else {
-      // 🚀 New user — Go to onboarding/welcome
-      ref.read(routerProvider).goNamed(welcomeScreen);
-    }
+    )..forward();
+    super.initState();
+    _navigateNext();
   }
 
   @override
@@ -91,40 +38,86 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     super.dispose();
   }
 
+  Future<void> _navigateNext() async {
+    // Keep the delay to ensure the animation plays out
+    await Future.delayed(const Duration(seconds: 3));
+
+    if (!mounted) return;
+
+    // Check if user is authenticated
+    final token = await storage.read(key: 'access_token');
+    final token2 = await storage.read(key: 'auth_token');
+    final isAuthenticated = token != null && token2 != null && token.isNotEmpty;
+
+    if (!isAuthenticated) {
+      // User not logged in, go to welcome screen
+      ref.read(routerProvider).goNamed(welcomeScreen);
+      return;
+    }
+
+    // User is authenticated, check if biometric is enabled
+    final useBiometrics = await storage.read(key: 'use_biometrics');
+    final hasBiometricEnabled = useBiometrics == 'true';
+
+    if (!hasBiometricEnabled) {
+      // Biometric not enabled, go directly to home
+      ref.read(routerProvider).goNamed(homeNav);
+      return;
+    }
+
+    // Check if device supports biometrics
+    final isBiometricAvailable = await _checkBiometricAvailability();
+
+    if (!isBiometricAvailable) {
+      // Biometric not available on device, go to home
+      ref.read(routerProvider).goNamed(homeNav);
+      return;
+    }
+
+    // Biometric is enabled and available, navigate to auth scanner
+    // ref.read(routerProvider).goNamed(authScannerScreen);
+  }
+
+  Future<bool> _checkBiometricAvailability() async {
+    try {
+      final isDeviceSupported = await auth.isDeviceSupported();
+      final canCheckBiometrics = await auth.canCheckBiometrics;
+      return isDeviceSupported && canCheckBiometrics;
+    } catch (e) {
+      print("Error checking biometric availability: $e");
+      return false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: primary,
       body: Center(
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, child) {
-            return Transform.scale(
-              scale: _scaleAnimation.value,
-              child: SlideTransition(
-                position: _slideAnimation,
-                child: FadeTransition(
-                  opacity: _fadeAnimation,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Image.asset("assets/images/splash-logo.png", height: 100),
-                      SizedBox(width: 10.w),
-                      Text(
-                        "MaxPlug",
-                        style: GoogleFonts.fraunces(
-                          color: lightGrey,
-                          fontSize: 40.sp,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            // 1. Logo: Bounce In From Top
+            AnimationSet.bounceInFromTop(
+              controller: _controller,
+              delayInSeconds: 0.0,
+              child: Image.asset("assets/images/splash-logo.png", height: 100),
+            ),
+            SizedBox(height: 20.h),
+            // 2. Text: Bounce In From Bottom (Staggered)
+            AnimationSet.bounceInFromBottom(
+              controller: _controller,
+              delayInSeconds: 0.5,
+              child: Text(
+                "MaxPlug",
+                style: GoogleFonts.fraunces(
+                  color: lightGrey,
+                  fontSize: 40.sp,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-            );
-          },
+            ),
+          ],
         ),
       ),
     );

@@ -631,12 +631,12 @@ class _TransactionScreenState extends ConsumerState<TransactionScreen> {
 
           final isSuccessful = transaction.status == '0';
           final iconColor = isSuccessful ? Colors.green : Colors.red;
-          final amountPrefix = isSuccessful ? "+" : "-";
+          // final amountPrefix = isSuccessful ? "+" : "-";
           // Use a different icon for successful/failed for clarity
           final icon =
               isSuccessful
-                  ? Icons.arrow_circle_down_rounded
-                  : Icons.arrow_circle_up_rounded;
+                  ? Icons.check_circle_outline_outlined
+                  : Icons.error_outline_outlined;
 
           return InkWell(
             onTap:
@@ -682,7 +682,7 @@ class _TransactionScreenState extends ConsumerState<TransactionScreen> {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         AppText.body(
-                          "$amountPrefix₦${transaction.amount}",
+                          "₦${transaction.amount}",
                           fontSize: 14.sp,
                           color: iconColor,
                         ),

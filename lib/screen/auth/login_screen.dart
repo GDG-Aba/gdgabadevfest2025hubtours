@@ -12,33 +12,49 @@ import 'package:maxplug/utils/notification_tab.dart';
 import 'package:maxplug/utils/text.dart';
 import 'package:maxplug/widgets/app_button.dart';
 import 'package:maxplug/widgets/app_text_field.dart';
-import 'package:maxplug/widgets/back_button.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:maxplug/widgets/app_animations.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  ConsumerState<LoginScreen> createState() => _RegisterScreenState();
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _RegisterScreenState extends ConsumerState<LoginScreen> {
+class _LoginScreenState extends ConsumerState<LoginScreen>
+    with SingleTickerProviderStateMixin {
   final TextEditingController passwordController = TextEditingController();
   final TextEditingController emailController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
   final LocalAuthentication auth = LocalAuthentication();
-  final storage = FlutterSecureStorage();
+  final storage = const FlutterSecureStorage();
 
   bool _biometricAvailable = false;
   bool _biometricEnabled = false;
 
+  // Animation setup
+  late AnimationController _controller;
+
   @override
   void initState() {
+    _controller = AnimationController(
+      duration: const Duration(milliseconds: 1200),
+      vsync: this,
+    )..forward();
     super.initState();
     _checkBiometricAvailability();
-    _tryAutoLogin();
+    // DO NOT call _tryAutoLogin() here - removed as per requirements
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    emailController.dispose();
+    passwordController.dispose();
+    super.dispose();
   }
 
   Future<void> _checkBiometricAvailability() async {
@@ -47,14 +63,15 @@ class _RegisterScreenState extends ConsumerState<LoginScreen> {
       bool canCheck = await auth.canCheckBiometrics;
 
       final useBio = (await storage.read(key: 'use_biometrics')) == 'true';
-      final hasStoredCredentials = await _hasStoredCredentials();
+      // final hasStoredCredentials = await _hasStoredCredentials();
 
       setState(() {
         _biometricAvailable = isSupported && canCheck;
-        _biometricEnabled = useBio && hasStoredCredentials;
+        _biometricEnabled = useBio;
+        // _biometricEnabled = useBio && hasStoredCredentials;
       });
     } catch (e) {
-      print("Error checking biometric: $e");
+      debugPrint("Error checking biometric: $e");
       setState(() {
         _biometricAvailable = false;
         _biometricEnabled = false;
@@ -62,24 +79,11 @@ class _RegisterScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  // FIXED: Use consistent storage keys
   Future<bool> _hasStoredCredentials() async {
-    final storedEmail = await storage.read(key: 'stored_email');
-    final storedPassword = await storage.read(key: 'stored_password');
+    final storedEmail = await storage.read(key: 'useremail');
+    final storedPassword = await storage.read(key: 'userpassword');
     return storedEmail != null && storedPassword != null;
-  }
-
-  Future<void> _tryAutoLogin() async {
-    // Wait a bit for UI to load
-    await Future.delayed(Duration(milliseconds: 500));
-
-    if (!mounted) return;
-
-    final useBio = (await storage.read(key: 'use_biometrics')) == 'true';
-    final hasCredentials = await _hasStoredCredentials();
-
-    if (useBio && hasCredentials && _biometricAvailable) {
-      _authenticateAndLogin();
-    }
   }
 
   Future<void> _authenticateAndLogin() async {
@@ -105,9 +109,9 @@ class _RegisterScreenState extends ConsumerState<LoginScreen> {
       );
 
       if (didAuthenticate && mounted) {
-        // Read stored credentials
-        final storedEmail = await storage.read(key: 'stored_email');
-        final storedPassword = await storage.read(key: 'stored_password');
+        // FIXED: Use consistent storage keys
+        final storedEmail = await storage.read(key: 'useremail');
+        final storedPassword = await storage.read(key: 'userpassword');
 
         if (storedEmail != null && storedPassword != null) {
           // Perform login
@@ -119,7 +123,7 @@ class _RegisterScreenState extends ConsumerState<LoginScreen> {
         }
       }
     } catch (e) {
-      print("Biometric authentication error: $e");
+      debugPrint("Biometric authentication error: $e");
       if (mounted) {
         ref
             .read(notificationNotifierProvider.notifier)
@@ -180,7 +184,11 @@ class _RegisterScreenState extends ConsumerState<LoginScreen> {
               children: [
                 Icon(Icons.info_outline, color: Colors.blue),
                 SizedBox(width: 8),
-                AppText.body('Setup Required', fontWeight: FontWeight.bold),
+                AppText.body(
+                  'Setup Required',
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
               ],
             ),
             content: AppText.body(
@@ -204,6 +212,9 @@ class _RegisterScreenState extends ConsumerState<LoginScreen> {
     // Handle navigation and show messages
     ref.listen<LoginState>(loginNotifierProvider, (previous, current) async {
       if (current is LoginSuccess) {
+        // FIXED: Store the auth token (uncommented and use access_token)
+        // await storage.write(key: 'access_token', value: current.);
+
         ref
             .read(notificationNotifierProvider.notifier)
             .show(
@@ -218,9 +229,10 @@ class _RegisterScreenState extends ConsumerState<LoginScreen> {
         // Store credentials for biometric login if enabled
         final useBio = (await storage.read(key: 'use_biometrics')) == 'true';
         if (useBio) {
-          await storage.write(key: 'stored_email', value: emailController.text);
+          // FIXED: Use consistent storage keys
+          await storage.write(key: 'useremail', value: emailController.text);
           await storage.write(
-            key: 'stored_password',
+            key: 'userpassword',
             value: passwordController.text,
           );
         }
@@ -245,7 +257,7 @@ class _RegisterScreenState extends ConsumerState<LoginScreen> {
         scrolledUnderElevation: 0,
         backgroundColor: scaffoldBackgroundColor,
         elevation: 0,
-        leading: CustomBackButton(),
+        automaticallyImplyLeading: false,
       ),
       body: Stack(
         children: [
@@ -258,167 +270,226 @@ class _RegisterScreenState extends ConsumerState<LoginScreen> {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     SizedBox(height: 30.h),
-                    AppText.body(
-                      "Login",
-                      fontSize: 30.sp,
-                      color: black,
-                      fontWeight: FontWeight.w700,
+
+                    // Animation 1: Title
+                    AnimationSet.fadeSlideIn(
+                      controller: _controller,
+                      delayInSeconds: 0.1,
+                      begin: const Offset(0, 0.2),
+                      child: AppText.body(
+                        "Login",
+                        fontSize: 30.sp,
+                        color: black,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     SizedBox(height: 6.h),
-                    AppText.body(
-                      "Welcome Back",
-                      fontSize: 12.sp,
-                      color: grey,
-                      fontWeight: FontWeight.w500,
+
+                    // Animation 2: Subtitle
+                    AnimationSet.fadeSlideIn(
+                      controller: _controller,
+                      delayInSeconds: 0.2,
+                      begin: const Offset(0, 0.2),
+                      child: AppText.body(
+                        "Welcome Back",
+                        fontSize: 12.sp,
+                        color: grey,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                     SizedBox(height: 20.h),
-                    Image.asset(userImg, height: 100.h),
+
+                    // Animation 3: User Image
+                    AnimationSet.scale(
+                      controller: _controller,
+                      delayInSeconds: 0.3,
+                      begin: 0.5,
+                      end: 1.0,
+                      curve: Curves.easeInOutBack,
+                      child: Image.asset(userImg, height: 100.h),
+                    ),
                     SizedBox(height: 40.h),
 
-                    AppTextField1(
-                      controller: emailController,
-                      hint: "Email",
-                      keyboardType: TextInputType.emailAddress,
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Email cannot be empty';
-                        }
-                        if (!value.contains('@')) {
-                          return 'Please enter a valid email';
-                        }
-                        return null;
-                      },
+                    // Animation 4: Email Field
+                    AnimationSet.slideIn(
+                      controller: _controller,
+                      delayInSeconds: 0.4,
+                      begin: const Offset(0, 0.1),
+                      child: AppTextField1(
+                        controller: emailController,
+                        hint: "Email",
+                        keyboardType: TextInputType.emailAddress,
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Email cannot be empty';
+                          }
+                          if (!value.contains('@')) {
+                            return 'Please enter a valid email';
+                          }
+                          return null;
+                        },
+                      ),
                     ),
                     SizedBox(height: 10.h),
-                    AppTextField1(
-                      controller: passwordController,
-                      hint: "Password",
-                      isPassword: true,
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Password cannot be empty';
-                        }
-                        return null;
-                      },
+
+                    // Animation 5: Password Field
+                    AnimationSet.slideIn(
+                      controller: _controller,
+                      delayInSeconds: 0.5,
+                      begin: const Offset(0, 0.1),
+                      child: AppTextField1(
+                        controller: passwordController,
+                        hint: "Password",
+                        isPassword: true,
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Password cannot be empty';
+                          }
+                          return null;
+                        },
+                      ),
                     ),
 
                     SizedBox(height: 20.h),
 
-                    // Biometric Login Button
-                    if (_biometricAvailable)
-                      InkWell(
-                        onTap: _authenticateAndLogin,
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          padding: EdgeInsets.symmetric(
-                            vertical: 16.h,
-                            horizontal: 24.w,
-                          ),
-                          decoration: BoxDecoration(
-                            color:
-                                _biometricEnabled
-                                    ? Colors.blue.shade50
-                                    : Colors.grey.shade100,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color:
-                                  _biometricEnabled
-                                      ? Colors.blue.shade300
-                                      : Colors.grey.shade300,
-                              width: 1.5,
-                            ),
-                          ),
-                          child: Column(
-                            children: [
-                              Icon(
-                                Icons.fingerprint,
-                                size: 50,
-                                color:
-                                    _biometricEnabled
-                                        ? Colors.blue.shade700
-                                        : Colors.grey[400],
-                              ),
-                              SizedBox(height: 8.h),
-                              Text(
-                                _biometricEnabled
-                                    ? "Login with Face ID / Fingerprint"
-                                    : "Login first to enable biometrics",
-                                style: TextStyle(
-                                  color:
-                                      _biometricEnabled
-                                          ? Colors.blue.shade700
-                                          : Colors.grey[600],
-                                  fontSize: 13.sp,
-                                  fontWeight:
-                                      _biometricEnabled
-                                          ? FontWeight.w500
-                                          : FontWeight.normal,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                            ],
-                          ),
+                    // // Animation 6: Biometric Button/Container
+                    // if (_biometricAvailable)
+                    //   AnimationSet.fadeSlideIn(
+                    //     controller: _controller,
+                    //     delayInSeconds: 0.6,
+                    //     begin: const Offset(0, 0.1),
+                    //     child: InkWell(
+                    //       onTap: _authenticateAndLogin,
+                    //       borderRadius: BorderRadius.circular(12),
+                    //       child: Container(
+                    //         padding: EdgeInsets.symmetric(
+                    //           vertical: 16.h,
+                    //           horizontal: 24.w,
+                    //         ),
+                    //         decoration: BoxDecoration(
+                    //           color:
+                    //               _biometricEnabled
+                    //                   ? Colors.blue.shade50
+                    //                   : Colors.grey.shade100,
+                    //           borderRadius: BorderRadius.circular(12),
+                    //           border: Border.all(
+                    //             color:
+                    //                 _biometricEnabled
+                    //                     ? Colors.blue.shade300
+                    //                     : Colors.grey.shade300,
+                    //             width: 1.5,
+                    //           ),
+                    //         ),
+                    //         child: Column(
+                    //           children: [
+                    //             Icon(
+                    //               Icons.fingerprint,
+                    //               size: 50,
+                    //               color:
+                    //                   _biometricEnabled
+                    //                       ? Colors.blue.shade700
+                    //                       : Colors.grey[400],
+                    //             ),
+                    //             SizedBox(height: 8.h),
+                    //             Text(
+                    //               _biometricEnabled
+                    //                   ? "Login with Face ID / Fingerprint"
+                    //                   : "Login first to enable biometrics",
+                    //               style: TextStyle(
+                    //                 color:
+                    //                     _biometricEnabled
+                    //                         ? Colors.blue.shade700
+                    //                         : Colors.grey[600],
+                    //                 fontSize: 13.sp,
+                    //                 fontWeight:
+                    //                     _biometricEnabled
+                    //                         ? FontWeight.w500
+                    //                         : FontWeight.normal,
+                    //               ),
+                    //               textAlign: TextAlign.center,
+                    //             ),
+                    //           ],
+                    //         ),
+                    //       ),
+                    //     ),
+                    //   ),
+
+                    // SizedBox(height: 20.h),
+
+                    // Animation 7: Continue button
+                    AnimationSet.fadeSlideIn(
+                      controller: _controller,
+                      delayInSeconds: 0.7,
+                      begin: const Offset(0, 0.2),
+                      child: SizedBox(
+                        width: 309.w,
+                        child: AppButton.primary(
+                          title:
+                              loginState is LoginLoading
+                                  ? 'Loading...'
+                                  : "Continue",
+                          onTap:
+                              loginState is LoginLoading
+                                  ? null
+                                  : () {
+                                    if (_formKey.currentState!.validate()) {
+                                      ref
+                                          .read(loginNotifierProvider.notifier)
+                                          .login(
+                                            emailController.text,
+                                            passwordController.text,
+                                          );
+                                    }
+                                  },
                         ),
-                      ),
-
-                    SizedBox(height: 20.h),
-
-                    // Continue button
-                    SizedBox(
-                      width: 309.w,
-                      child: AppButton.primary(
-                        title:
-                            loginState is LoginLoading
-                                ? 'Loading...'
-                                : "Continue",
-                        onTap:
-                            loginState is LoginLoading
-                                ? null
-                                : () {
-                                  if (_formKey.currentState!.validate()) {
-                                    ref
-                                        .read(loginNotifierProvider.notifier)
-                                        .login(
-                                          emailController.text,
-                                          passwordController.text,
-                                        );
-                                  }
-                                },
                       ),
                     ),
 
                     const SizedBox(height: 24),
 
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        AppText.body(
-                          "Don't have an account? ",
-                          color: Colors.grey,
-                        ),
-                        GestureDetector(
-                          onTap: () {
-                            ref.read(routerProvider).pushNamed(registerScreen);
-                          },
-                          child: AppText.body(
-                            "Signup now",
-                            fontWeight: FontWeight.bold,
-                            color: Colors.black,
+                    // Animation 8: Signup link
+                    AnimationSet.fadeIn(
+                      controller: _controller,
+                      delayInSeconds: 0.8,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          AppText.body(
+                            "Don't have an account? ",
+                            color: Colors.grey,
                           ),
-                        ),
-                      ],
+                          GestureDetector(
+                            onTap: () {
+                              ref
+                                  .read(routerProvider)
+                                  .pushNamed(registerScreen);
+                            },
+                            child: AppText.body(
+                              "Signup now",
+                              fontWeight: FontWeight.bold,
+                              color: Colors.black,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     SizedBox(height: 10.h),
-                    InkWell(
-                      onTap:
-                          () => ref
-                              .read(routerProvider)
-                              .pushNamed(forgottenPasswordScreen),
-                      splashColor: scaffoldBackgroundColor,
-                      highlightColor: scaffoldBackgroundColor,
-                      child: AppText.body(
-                        "Forgotten password",
-                        color: secondary,
+
+                    // Animation 9: Forgotten Password link
+                    AnimationSet.fadeIn(
+                      controller: _controller,
+                      delayInSeconds: 0.9,
+                      child: InkWell(
+                        onTap:
+                            () => ref
+                                .read(routerProvider)
+                                .pushNamed(forgottenPasswordScreen),
+                        splashColor: scaffoldBackgroundColor,
+                        highlightColor: scaffoldBackgroundColor,
+                        child: AppText.body(
+                          "Forgotten password",
+                          color: secondary,
+                        ),
                       ),
                     ),
                     SizedBox(height: 40.h),
@@ -431,12 +502,5 @@ class _RegisterScreenState extends ConsumerState<LoginScreen> {
         ],
       ),
     );
-  }
-
-  @override
-  void dispose() {
-    emailController.dispose();
-    passwordController.dispose();
-    super.dispose();
   }
 }

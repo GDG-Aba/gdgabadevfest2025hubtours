@@ -5,7 +5,7 @@ import 'package:maxplug/constants/colors.dart';
 import 'package:maxplug/constants/image_url.dart';
 import 'package:maxplug/router/app_router.dart';
 import 'package:maxplug/router/route_constants.dart';
-import 'package:maxplug/utils/text.dart';
+import 'package:maxplug/screen/onboarding/OnboardingPage.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 
 class WelcomeScreen extends StatefulWidget {
@@ -18,7 +18,7 @@ class WelcomeScreen extends StatefulWidget {
 class _WelcomeScreenState extends State<WelcomeScreen> {
   final PageController _pageController = PageController();
   int _currentPage = 0;
-  int index = 0;
+  // int index = 0; // This variable is redundant and can be removed
 
   @override
   void initState() {
@@ -57,16 +57,25 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   controller: _pageController,
                   children: [
                     OnboardingPage(
+                      index: 0, // Pass index
+                      currentPage:
+                          _currentPage, // Pass current page for animation control
                       title: 'Welcome to MaxPlug',
                       description: 'Nigeria’ s top Bills payment App',
                       imageAsset: onboardingImage1,
                     ),
                     OnboardingPage(
+                      index: 1, // Pass index
+                      currentPage:
+                          _currentPage, // Pass current page for animation control
                       title: 'Enjoy seamless Transactions',
                       description: 'Nigeria’ s top Bills payment App',
                       imageAsset: onboardingImage2,
                     ),
                     OnboardingPage(
+                      index: 2, // Pass index
+                      currentPage:
+                          _currentPage, // Pass current page for animation control
                       title: 'Secured Transactions',
                       description: 'Nigeria’ s top Bills payment App',
                       imageAsset: onboardingImage3,
@@ -113,76 +122,16 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           onTap: () {
                             ref.read(routerProvider).pushNamed(registerScreen);
                           },
-                          child: Icon(Icons.arrow_forward_ios),
+                          child: const Icon(Icons.arrow_forward_ios),
                         ),
                       ),
                     )
-                    : SizedBox(),
+                    : const SizedBox(),
               ],
             );
           },
         ),
       ),
-    );
-  }
-}
-
-class OnboardingPage extends StatelessWidget {
-  final String title;
-  final String description;
-  final String imageAsset;
-
-  const OnboardingPage({
-    super.key,
-    required this.title,
-    required this.description,
-    required this.imageAsset,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(
-          flex: 5,
-          child: Center(
-            child: Image.asset(imageAsset, width: 300.w, height: 300.h),
-          ),
-        ),
-        Expanded(
-          flex: 4,
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 14.w),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Hero(
-                  tag: 'title',
-                  child: Material(
-                    color: Colors.transparent,
-                    child: AppText.body(
-                      title,
-                      fontSize: 40.sp,
-                      fontWeight: FontWeight.w400,
-                      textAlign: TextAlign.center,
-                      color: darkPurple,
-                    ),
-                  ),
-                ),
-                SizedBox(height: 16.h),
-                AppText.body(
-                  description,
-                  fontWeight: FontWeight.w500,
-                  fontSize: 13.sp,
-                  color: Color(0xff565656),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const Expanded(flex: 2, child: SizedBox()),
-      ],
     );
   }
 }

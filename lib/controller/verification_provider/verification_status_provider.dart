@@ -7,7 +7,6 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:maxplug/controller/auth_provider/auth_dio_client.dart';
 import 'package:maxplug/controller/dashboard_provider/dashboard_provider.dart';
-
 part 'verification_status_provider.g.dart';
 
 @riverpod
@@ -34,9 +33,6 @@ Future<bool> verificationStatusNotifier(Ref ref) async {
       'https://maxplug.sharpshopper.ng/checkverificationstatus',
     );
 
-    // print('Verification API Response Data:');
-    // print(response.data);
-
     // Check API verification status
     final apiVerified = response.data['verificationStatus'] == true;
 
@@ -54,13 +50,7 @@ Future<bool> verificationStatusNotifier(Ref ref) async {
     final isVerified = apiVerified && level1Approved && level2Approved;
 
     print('Final Verification Status: $isVerified');
-
-    // IMPORTANT: Invalidate this provider's data after 5 minutes
-    // to ensure eventual consistency without manual reloading.
     ref.keepAlive();
-    // Future.delayed(const Duration(minutes: 5), () {
-    //   ref.invalidateSelf();
-    // });
 
     if (isVerified == true) {
       print('isVerified IS VERIFIED, CALLING MAXPLUG ENDPOINT NOW');
@@ -102,9 +92,6 @@ Future<bool> verificationStatusNotifier(Ref ref) async {
   } catch (e) {
     print('Unknown Error caught in verificationStatusNotifier:');
     print(e);
-
-    /// Returning false here will prevent the UI from crashing
-    /// due to unexpected errors
     return false;
   }
 }

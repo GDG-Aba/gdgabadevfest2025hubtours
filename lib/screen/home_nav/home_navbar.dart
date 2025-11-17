@@ -52,7 +52,14 @@ class HomeNave extends ConsumerWidget {
       backgroundColor: white.withOpacity(.2),
       body: Stack(
         children: [
-          Positioned.fill(child: tabs[currentIndex]),
+          Positioned.fill(
+            child: RefreshIndicator(
+              onRefresh: () async {
+                await Future.delayed(Duration(milliseconds: 800));
+              },
+              child: tabs[currentIndex],
+            ),
+          ),
           Positioned(
             bottom: 20.h,
             left: 20.w,

@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:maxplug/controller/transfer_provider/transfer_provider.dart';
 import 'package:maxplug/router/route_constants.dart';
+import 'package:maxplug/screen/auth/authscannerpage.dart';
 import 'package:maxplug/screen/auth/forgotten_password.dart';
 import 'package:maxplug/screen/auth/login_screen.dart';
 import 'package:maxplug/screen/auth/otp_verification_screen.dart';
@@ -230,10 +232,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/$successScreen',
         name: successScreen,
         builder: (context, state) {
-          final response = state.extra as TransactionResponse;
+          // final response = state.extra as TransactionResponse;
 
-          return SuccessScreen(response: response);
+          return SuccessScreen();
+          // return SuccessScreen(response: response);
         },
+      ),
+
+      // Add this route
+      GoRoute(
+        path: '/$authScannerScreen',
+        name: authScannerScreen,
+        builder: (context, state) => const AuthScannerAccess(),
       ),
 
       GoRoute(

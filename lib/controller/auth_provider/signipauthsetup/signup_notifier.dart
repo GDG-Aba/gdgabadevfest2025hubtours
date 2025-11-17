@@ -92,7 +92,7 @@ class SignupNotifier extends _$SignupNotifier {
 
       print(signupData);
 
-      if (pin.length != 5) {
+      if (pin.length != 4) {
         throw DioException(
           requestOptions: RequestOptions(),
           response: Response(
@@ -118,7 +118,7 @@ class SignupNotifier extends _$SignupNotifier {
         ),
       );
 
-      // Check local backend (Django)
+      // Check local backend
       final checklocaldb = await dio.post(
         'https://maxplug.sharpshopper.ng/userlogincheck',
         data: {
@@ -131,13 +131,13 @@ class SignupNotifier extends _$SignupNotifier {
 
       if (checklocaldb.statusCode == 200 ||
           checklocaldb.data['status'] == 200) {
-        // save fcm token to backend
-        print('checklocaldb');
-        print(checklocaldb);
-        print('checklocaldb.data');
-        print(checklocaldb.data);
-        print("checklocaldb.data['data']['token']['access']");
-        print(checklocaldb.data['data']['token']['access']);
+        // // save fcm token to backend
+        // print('checklocaldb');
+        // print(checklocaldb);
+        // print('checklocaldb.data');
+        // print(checklocaldb.data);
+        // print("checklocaldb.data['data']['token']['access']");
+        // print(checklocaldb.data['data']['token']['access']);
 
         // ✅ Save locally
         final localData = checklocaldb.data['data'];
@@ -197,7 +197,7 @@ class SignupNotifier extends _$SignupNotifier {
         await Future.delayed(const Duration(seconds: 2));
 
         state = SignupSuccess();
-        print('LoginSuccess CALLED');
+        print('SignupSuccess CALLED');
       } else {
         throw Exception('User not verified in local database.');
       }

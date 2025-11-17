@@ -44,6 +44,28 @@ class _TransferToWalletState extends ConsumerState<TransferToWallet> {
     super.dispose();
   }
 
+  @override
+  void initState() {
+    super.initState();
+    // Add listener to verify email when user stops typing
+    emailController.addListener(_onEmailChanged);
+  }
+
+  void _onEmailChanged() {
+    final email = emailController.text.trim();
+    if (email.isNotEmpty && email.contains('@')) {
+      // Debounce: verify after user stops typing
+      Future.delayed(const Duration(milliseconds: 800), () {
+        if (emailController.text.trim() == email && mounted) {
+          ref.read(walletTransferProvider.notifier).verifyWalletUser(email);
+        }
+      });
+    } else {
+      // Reset verification if email is invalid
+      ref.read(walletTransferProvider.notifier).resetState();
+    }
+  }
+
   void _selectAmount(int index) {
     setState(() {
       selectedAmountIndex = index;
@@ -55,6 +77,7 @@ class _TransferToWalletState extends ConsumerState<TransferToWallet> {
     final email = emailController.text.trim();
     final amountText = amountController.text.trim();
     final narration = narrationController.text.trim();
+    final transferState = ref.read(walletTransferProvider);
 
     // Validation
     if (email.isEmpty) {
@@ -64,6 +87,12 @@ class _TransferToWalletState extends ConsumerState<TransferToWallet> {
 
     if (!email.contains('@')) {
       _showError('Please enter a valid email address');
+      return;
+    }
+
+    // Check if user is verified
+    if (transferState.verifiedUser == null) {
+      _showError('Please wait for email verification to complete');
       return;
     }
 
@@ -114,7 +143,7 @@ class _TransferToWalletState extends ConsumerState<TransferToWallet> {
     if (mounted) Navigator.pop(context);
 
     // Handle response
-    if (response.status == '200') {
+    if (response.status == '200' || response.status == 'success') {
       // Navigate to success screen
       ref.read(routerProvider).pushNamed(successScreen, extra: response);
     } else {
@@ -156,6 +185,103 @@ class _TransferToWalletState extends ConsumerState<TransferToWallet> {
                 keyboardType: TextInputType.emailAddress,
                 hint: "Enter Email Address",
               ),
+
+              // Verification Status Display
+              if (transferState.isVerifying)
+                Padding(
+                  padding: EdgeInsets.only(top: 8.h),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 16.w,
+                        height: 16.h,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: primary,
+                        ),
+                      ),
+                      SizedBox(width: 8.w),
+                      AppText.body(
+                        'Verifying email...',
+                        fontSize: 12.sp,
+                        color: Colors.grey[600],
+                      ),
+                    ],
+                  ),
+                ),
+
+              if (transferState.verifiedUser != null)
+                Padding(
+                  padding: EdgeInsets.only(top: 8.h),
+                  child: Container(
+                    padding: EdgeInsets.all(12.w),
+                    decoration: BoxDecoration(
+                      color: Colors.green.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.green.withOpacity(0.3)),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.check_circle,
+                          color: Colors.green,
+                          size: 20.sp,
+                        ),
+                        SizedBox(width: 8.w),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AppText.body(
+                                'Account Verified',
+                                fontSize: 12.sp,
+                                color: Colors.green[700],
+                                fontWeight: FontWeight.w600,
+                              ),
+                              SizedBox(height: 2.h),
+                              AppText.body(
+                                transferState.verifiedUser!.fullName,
+                                fontSize: 14.sp,
+                                color: Colors.black87,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+              if (transferState.verificationError != null)
+                Padding(
+                  padding: EdgeInsets.only(top: 8.h),
+                  child: Container(
+                    padding: EdgeInsets.all(12.w),
+                    decoration: BoxDecoration(
+                      color: Colors.red.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.red.withOpacity(0.3)),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.error_outline,
+                          color: Colors.red,
+                          size: 20.sp,
+                        ),
+                        SizedBox(width: 8.w),
+                        Expanded(
+                          child: AppText.body(
+                            transferState.verificationError!,
+                            fontSize: 12.sp,
+                            color: Colors.red[700],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
 
               const SizedBox(height: 10),
 
@@ -259,7 +385,11 @@ class _TransferToWalletState extends ConsumerState<TransferToWallet> {
                       transferState.isTransferring
                           ? "Processing..."
                           : "Continue",
-                  onTap: transferState.isTransferring ? null : _handleTransfer,
+                  onTap:
+                      (transferState.isTransferring ||
+                              transferState.verifiedUser == null)
+                          ? null
+                          : _handleTransfer,
                 ),
               ),
             ],

@@ -2,6 +2,11 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart'; // ✅ Add this
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:maxplug/controller/auth_provider/user_provider.dart';
+import 'package:maxplug/controller/dashboard_provider/dashboard_provider.dart';
+import 'package:maxplug/controller/kyc_provider/kyc_status_provider.dart';
+import 'package:maxplug/controller/profile_update_provider/personal_info_provider.dart';
+import 'package:maxplug/controller/verification_provider/verification_status_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:dio/dio.dart';
 import 'login_state.dart';
@@ -49,11 +54,14 @@ class LoginNotifier extends _$LoginNotifier {
 
       if (checklocaldb.statusCode == 200 ||
           checklocaldb.data['status'] == 200) {
-        // Firebase login
-        UserCredential userCredential = await FirebaseAuth.instance
-            .signInWithEmailAndPassword(email: email, password: password);
-
         final localData = checklocaldb.data['data'];
+
+        await storage.write(key: 'userpassword', value: password);
+        await storage.write(key: 'useremail', value: email);
+        await storage.write(
+          key: 'access_token',
+          value: localData['token']['access'],
+        );
         await storage.write(
           key: 'access_token',
           value: localData['token']['access'],
@@ -121,6 +129,8 @@ class LoginNotifier extends _$LoginNotifier {
   }
 
   Future<void> login(String email, String password) async {
+    print('login CALLED');
+    print({'email': email, 'password': password});
     state = LoginLoading();
     final storage = const FlutterSecureStorage();
 
@@ -138,17 +148,19 @@ class LoginNotifier extends _$LoginNotifier {
         'https://maxplug.xyz/app/auth/login',
         data: {'email': email, 'password': password},
       );
+
       print('USER LOGIN DETAILS');
-      print(email);
-      print(password);
+      print('Email: $email');
 
       final token = response.data['token'];
       final name = response.data['name'];
-      await storage.write(key: 'auth_token', value: token);
 
       if (token == null || token is! String || token.isEmpty) {
         throw Exception('Authentication token missing or invalid.');
       }
+
+      // Save main auth token
+      await storage.write(key: 'auth_token', value: token);
 
       // Check local backend (Django)
       final checklocaldb = await dio.post(
@@ -158,39 +170,26 @@ class LoginNotifier extends _$LoginNotifier {
 
       if (checklocaldb.statusCode == 200 ||
           checklocaldb.data['status'] == 200) {
-        // save fcm token to backend
-        // final customToken = checklocaldb.data['data']['firebase_custom_token'];
-        // print('customToken');
-        // print(customToken);
-
+        // Firebase authentication
         UserCredential userCredential = await FirebaseAuth.instance
             .signInWithEmailAndPassword(email: email, password: password);
-        print('userCredential');
+
         print(
           'SUCCESS: userCredential received! User UID: ${userCredential.user?.uid}',
         );
 
-        // ✅ Get FCM token
-        // final fcmToken = await FirebaseMessaging.instance.getToken();
-        // // ADD THIS LINE FOR DEBUGGING
-        // print('FCM Token generated: $fcmToken');
-
         User firebaseUser = userCredential.user!;
-        // print('firebaseUser');
-        // print(firebaseUser);
 
-        // ✅ Save user to Firestore
+        // Save user to Firestore
         await saveUserToFirestore(
           uid: firebaseUser.uid,
           email: email,
           name: name,
-          // fcmToken: fcmToken ?? "",
         );
 
-        // ✅ Save locally
+        // Save locally
         final localData = checklocaldb.data['data'];
-        // print('localData');
-        // print(localData);
+
         await storage.write(
           key: 'access_token',
           value: localData['token']['access'],
@@ -202,17 +201,25 @@ class LoginNotifier extends _$LoginNotifier {
         await storage.write(key: 'useremail', value: localData['email']);
         await storage.write(key: 'username', value: localData['name']);
 
+        // ✅ INVALIDATE ALL PROVIDERS TO REFRESH DATA
+        ref.invalidate(usernameProvider);
+        ref.invalidate(personalInfoNotifierProvider);
+        ref.invalidate(verificationStatusNotifierProvider);
+        ref.invalidate(dashboardNotifierProvider);
+        ref.invalidate(kycStatusNotifierProvider);
+
         state = LoginSuccess();
-        print('LoginSuccess CALLED');
+        print('LoginSuccess CALLED - All providers invalidated');
       } else {
         throw Exception('User not verified in local database.');
       }
     } on DioException catch (e) {
-      print('e');
-      print(e);
-      state = LoginError('A network error occured, kindly try again.');
+      print('DioException: ${e.response?.data['message']}');
+
+      state = LoginError('${e.response?.data['message']}');
       return;
     } catch (e) {
+      print('Error: $e');
       state = LoginError(
         e.toString().contains('Exception:')
             ? e.toString().replaceFirst('Exception: ', '')

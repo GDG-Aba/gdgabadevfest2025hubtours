@@ -7,7 +7,7 @@ part of 'bank_account_provider.dart';
 // **************************************************************************
 
 String _$bankAccountNotifierHash() =>
-    r'fd9dda037e25f7e0c24d427babef9001a48a07b9';
+    r'b648e1fdcd1912c867d670af58780dafa0792902';
 
 /// Manages the state and logic for the user's bank account details by
 /// interacting with the Django backend API.

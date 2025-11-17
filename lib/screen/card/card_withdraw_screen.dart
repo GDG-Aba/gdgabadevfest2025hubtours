@@ -20,7 +20,7 @@ class CardWithdrawScreen extends StatefulWidget {
 class _CardWithdrawScreenState extends State<CardWithdrawScreen> {
   final TextEditingController _amountController = TextEditingController();
   String selectedWallet = 'MaxPlug Wallet';
-  double total = 4355.79;
+  // double total = 4355.79;
 
   @override
   void initState() {
@@ -209,7 +209,8 @@ class _CardWithdrawScreenState extends State<CardWithdrawScreen> {
                   ),
                   const SizedBox(height: 4),
                   AppText.body(
-                    '₦${total.toAmountWithDecimal()}',
+                    '0',
+                    // '₦${total.toAmountWithDecimal()}',
                     fontSize: 16.sp,
                     fontWeight: FontWeight.bold,
                     color: Colors.black,

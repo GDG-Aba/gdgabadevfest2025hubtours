@@ -6,6 +6,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:maxplug/firebase_options.dart';
+import 'package:maxplug/screen/auth/main_app_wrapper.dart';
 import 'package:maxplug/utils/theme.dart';
 import 'router/app_router.dart';
 import 'utils/locator.dart';
@@ -100,6 +101,12 @@ class MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
             theme: AppTheme.lightTheme,
             // darkTheme: AppTheme.darkTheme,
             restorationScopeId: 'maxplug_root',
+            builder: (context, child) {
+              return AppLifecycleManager(
+                lockDuration: const Duration(seconds: 2),
+                child: child ?? const SizedBox.shrink(),
+              );
+            },
           ),
         );
       },

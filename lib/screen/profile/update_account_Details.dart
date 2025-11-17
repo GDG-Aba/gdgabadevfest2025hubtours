@@ -1,37 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:maxplug/constants/colors.dart';
 
-// 1. Model Imports (Assuming these are the real paths)
-// The model for bank account data (used by the provider)
-import 'package:maxplug/controller/bank_provider/bankmodel.dart';
-// The actual Riverpod generated provider which contains the backend logic
 import 'package:maxplug/controller/bank_provider/bank_account_provider.dart';
+import 'package:maxplug/controller/bank_provider/bank_verification_provider.dart';
 import 'package:maxplug/controller/notification_provider/notification_notifier.dart';
 import 'package:maxplug/controller/notification_provider/notification_state.dart';
 import 'package:maxplug/utils/notification_tab.dart';
-
-// --- Local Definition ---
-// BankModel: Represents a bank from the static list
-class BankModel {
-  final String name;
-  final String code;
-  BankModel({required this.name, required this.code});
-}
-
-// Extension to simulate firstWhereOrNull functionality (used for pre-filling)
-extension ListExtension<T> on List<T> {
-  T? firstWhereOrNull(bool Function(T) test) {
-    for (var element in this) {
-      if (test(element)) {
-        return element;
-      }
-    }
-    return null;
-  }
-}
-// --------------------------------------------------------------------------
-// UPDATE BANK ACCOUNT SCREEN
-// --------------------------------------------------------------------------
+import 'package:maxplug/widgets/custom_appbar.dart';
 
 class UpdateBankAccountScreen extends ConsumerStatefulWidget {
   const UpdateBankAccountScreen({super.key});
@@ -44,28 +20,18 @@ class UpdateBankAccountScreen extends ConsumerStatefulWidget {
 class _UpdateBankAccountScreenState
     extends ConsumerState<UpdateBankAccountScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
   final _accountNumberController = TextEditingController();
+  final _searchController = TextEditingController();
 
-  BankModel? _selectedBank;
+  BankData? _selectedBank;
   bool _isSaving = false;
-
-  // Define local bank list
-  final List<BankModel> _nigeriaBanks = [
-    BankModel(name: "Access Bank", code: "044"),
-    BankModel(name: "GTBank", code: "058"),
-    BankModel(name: "First Bank", code: "011"),
-    BankModel(name: "UBA", code: "033"),
-    BankModel(name: "Zenith Bank", code: "057"),
-    BankModel(name: "Providus Bank", code: "101"),
-    BankModel(name: "Wema Bank", code: "035"),
-    // ...add the rest of the banks
-  ];
+  bool _isVerifying = false;
+  bool _showBankList = false;
+  String _searchQuery = '';
 
   @override
   void initState() {
     super.initState();
-    // Invalidate and reload data when the screen initializes to ensure a fresh fetch
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.invalidate(bankAccountNotifierProvider);
     });
@@ -73,53 +39,89 @@ class _UpdateBankAccountScreenState
 
   @override
   void dispose() {
-    _nameController.dispose();
     _accountNumberController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
-  /// Fills the controllers and sets the selected bank when initial data loads
-  /// from the backend API.
-  void _preFillControllers(BankAccountData data) {
-    // Check if the loaded data is valid (i.e., not the BankAccountData.empty() instance)
-    // Assuming BankAccountData.empty() sets accountName to null or an empty string.
-    final bool hasValidData =
-        data.accountName != null && data.accountName!.isNotEmpty;
+  /// Verifies the account number with the selected bank
+  Future<void> _verifyAccount() async {
+    if (_selectedBank == null) {
+      ref
+          .read(notificationNotifierProvider.notifier)
+          .show(
+            NotificationData(
+              title: 'Error!',
+              message: "Please select a bank first.",
+              color: Colors.red,
+              icon: Icons.error,
+            ),
+          );
+      return;
+    }
 
-    if (hasValidData) {
-      _nameController.text = data.accountName!;
-      _accountNumberController.text = data.accountNumber!;
+    final accountNumber = _accountNumberController.text.trim();
+    if (accountNumber.isEmpty || accountNumber.length != 10) {
+      ref
+          .read(notificationNotifierProvider.notifier)
+          .show(
+            NotificationData(
+              title: 'Error!',
+              message: "Please enter a valid 10-digit account number.",
+              color: Colors.red,
+              icon: Icons.error,
+            ),
+          );
+      return;
+    }
 
-      // Safely find the corresponding BankModel using the bankName from the backend
-      final foundBank = _nigeriaBanks.firstWhereOrNull(
-        (bank) => bank.name == data.bankName,
-      );
+    setState(() {
+      _isVerifying = true;
+    });
 
-      // Only update the state if a bank was found and it's different from the current selection
-      if (foundBank != null && foundBank != _selectedBank) {
+    try {
+      await ref
+          .read(accountVerificationProvider.notifier)
+          .verifyAccount(
+            bankCode: _selectedBank!.code,
+            accountNumber: accountNumber,
+          );
+    } finally {
+      if (mounted) {
         setState(() {
-          _selectedBank = foundBank;
+          _isVerifying = false;
         });
       }
-    } else if (_selectedBank == null) {
-      // If no data is found AND no bank is yet selected, set a default
-      setState(() {
-        _selectedBank = _nigeriaBanks.first;
-      });
     }
   }
 
-  // Submission handler to send data to the backend via the notifier
+  /// Saves the verified account details
   Future<void> _submit() async {
+    final verificationResult = ref.read(accountVerificationProvider);
+
+    if (verificationResult == null || !verificationResult.isSuccess) {
+      ref
+          .read(notificationNotifierProvider.notifier)
+          .show(
+            NotificationData(
+              title: 'Error!',
+              message: "Please verify your account details first.",
+              color: Colors.red,
+              icon: Icons.error,
+            ),
+          );
+      return;
+    }
+
     if (!_formKey.currentState!.validate() || _selectedBank == null) {
       ref
           .read(notificationNotifierProvider.notifier)
           .show(
             NotificationData(
               title: 'Error!',
-              message: "Please fill all fields and select a bank.",
+              message: "Please fill all fields correctly.",
               color: Colors.red,
-              icon: Icons.check_circle,
+              icon: Icons.error,
             ),
           );
       return;
@@ -130,11 +132,10 @@ class _UpdateBankAccountScreenState
     });
 
     try {
-      // Use the actual Riverpod-generated notifier to call the updateDetails method
       final message = await ref
           .read(bankAccountNotifierProvider.notifier)
           .updateDetails(
-            accountName: _nameController.text.trim(),
+            accountName: verificationResult.accountName!,
             bankName: _selectedBank!.name,
             accountNumber: _accountNumberController.text.trim(),
           );
@@ -149,6 +150,9 @@ class _UpdateBankAccountScreenState
               icon: Icons.check,
             ),
           );
+
+      // Reset verification state after successful save
+      ref.read(accountVerificationProvider.notifier).reset();
     } catch (e) {
       ref
           .read(notificationNotifierProvider.notifier)
@@ -169,28 +173,225 @@ class _UpdateBankAccountScreenState
     }
   }
 
+  /// Shows bottom sheet with bank list
+  void _showBankListBottomSheet(List<BankData> banks) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            final filteredBanks =
+                banks.where((bank) {
+                  return bank.name.toLowerCase().contains(
+                    _searchQuery.toLowerCase(),
+                  );
+                }).toList();
+
+            return DraggableScrollableSheet(
+              initialChildSize: 0.9,
+              minChildSize: 0.5,
+              maxChildSize: 0.95,
+              expand: false,
+              builder: (context, scrollController) {
+                return Column(
+                  children: [
+                    // Header
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        border: Border(
+                          bottom: BorderSide(color: Colors.grey.shade200),
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          // Drag handle
+                          Container(
+                            width: 40,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: Colors.grey.shade300,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          // Title
+                          Row(
+                            children: [
+                              const Text(
+                                'Select Bank',
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const Spacer(),
+                              IconButton(
+                                onPressed: () => Navigator.pop(context),
+                                icon: const Icon(Icons.close),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          // Search field
+                          TextField(
+                            controller: _searchController,
+                            decoration: InputDecoration(
+                              hintText: 'Search banks...',
+                              prefixIcon: const Icon(Icons.search),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                            ),
+                            onChanged: (value) {
+                              setModalState(() {
+                                _searchQuery = value;
+                              });
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                    // Bank list
+                    Expanded(
+                      child:
+                          filteredBanks.isEmpty
+                              ? Center(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.search_off,
+                                      size: 64,
+                                      color: Colors.grey.shade400,
+                                    ),
+                                    const SizedBox(height: 16),
+                                    Text(
+                                      'No banks found',
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        color: Colors.grey.shade600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                              : ListView.builder(
+                                controller: scrollController,
+                                itemCount: filteredBanks.length,
+                                itemBuilder: (context, index) {
+                                  final bank = filteredBanks[index];
+                                  return ListTile(
+                                    leading: Container(
+                                      width: 50,
+                                      height: 50,
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(8),
+                                        color: Colors.grey.shade100,
+                                      ),
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Image.network(
+                                          bank.bankUrl,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (
+                                            context,
+                                            error,
+                                            stack,
+                                          ) {
+                                            return Icon(
+                                              Icons.account_balance,
+                                              color: Colors.grey.shade400,
+                                            );
+                                          },
+                                          loadingBuilder: (
+                                            context,
+                                            child,
+                                            progress,
+                                          ) {
+                                            if (progress == null) return child;
+                                            return Center(
+                                              child: SizedBox(
+                                                width: 20,
+                                                height: 20,
+                                                child: CircularProgressIndicator(
+                                                  strokeWidth: 2,
+                                                  value:
+                                                      progress.expectedTotalBytes !=
+                                                              null
+                                                          ? progress
+                                                                  .cumulativeBytesLoaded /
+                                                              progress
+                                                                  .expectedTotalBytes!
+                                                          : null,
+                                                ),
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                    ),
+                                    title: Text(
+                                      bank.name,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    trailing:
+                                        _selectedBank?.code == bank.code
+                                            ? const Icon(
+                                              Icons.check_circle,
+                                              color: Colors.green,
+                                            )
+                                            : null,
+                                    onTap: () {
+                                      setState(() {
+                                        _selectedBank = bank;
+                                        // Reset verification when bank changes
+                                        ref
+                                            .read(
+                                              accountVerificationProvider
+                                                  .notifier,
+                                            )
+                                            .reset();
+                                      });
+                                      Navigator.pop(context);
+                                      _searchController.clear();
+                                      _searchQuery = '';
+                                    },
+                                  );
+                                },
+                              ),
+                    ),
+                  ],
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Watch the actual Riverpod generated provider for the BankAccountData
-    final asyncData = ref.watch(bankAccountNotifierProvider);
-
-    // --- Listen to data changes for pre-filling ---
-    ref.listen<AsyncValue<BankAccountData>>(bankAccountNotifierProvider, (
-      previous,
-      next,
-    ) {
-      // Only pre-fill when data is successfully loaded AND we are not in the middle of a submission
-      if (next.hasValue && !_isSaving) {
-        _preFillControllers(next.value!);
-      }
-    });
-    //
+    final banksAsync = ref.watch(bankListProvider);
+    final verificationResult = ref.watch(accountVerificationProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text("Bank Account Details")),
+      appBar: const CustomAppbar(title: "Bank Account Details"),
       body: Stack(
         children: [
-          asyncData.when(
+          banksAsync.when(
             loading:
                 () => const Center(
                   child: Column(
@@ -198,7 +399,7 @@ class _UpdateBankAccountScreenState
                     children: [
                       CircularProgressIndicator(),
                       SizedBox(height: 16),
-                      Text('Loading existing bank details...'),
+                      Text('Loading banks...'),
                     ],
                   ),
                 ),
@@ -210,87 +411,255 @@ class _UpdateBankAccountScreenState
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          'Failed to load details: ${e.toString()}',
+                          'Failed to load banks, kindly check your network connectivity and retry',
                           textAlign: TextAlign.center,
                           style: const TextStyle(color: Colors.red),
                         ),
                         const SizedBox(height: 8),
                         TextButton(
-                          onPressed:
-                              () => ref.invalidate(bankAccountNotifierProvider),
-                          child: const Text('Retry Load'),
+                          onPressed: () => ref.invalidate(bankListProvider),
+                          child: const Text('Retry'),
                         ),
                       ],
                     ),
                   ),
                 ),
-            data: (_) {
-              // Data is guaranteed to be available here
+            data: (banks) {
               return Form(
                 key: _formKey,
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: SingleChildScrollView(
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        TextFormField(
-                          controller: _nameController,
-                          decoration: const InputDecoration(
-                            labelText: "Account Name",
-                            border: OutlineInputBorder(),
-                          ),
-                          validator:
-                              (v) =>
-                                  v!.isEmpty
-                                      ? "Account Name is required"
-                                      : null,
-                        ),
-                        const SizedBox(height: 20),
-                        DropdownButtonFormField<BankModel>(
-                          value: _selectedBank,
-                          decoration: const InputDecoration(
-                            labelText: "Select Bank",
-                            border: OutlineInputBorder(),
-                          ),
-                          items:
-                              _nigeriaBanks
-                                  .map(
-                                    (bank) => DropdownMenuItem(
-                                      value: bank,
-                                      child: Text(bank.name),
+                        // Bank Selection Card
+                        InkWell(
+                          onTap: () => _showBankListBottomSheet(banks),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              border: Border.all(color: Colors.grey.shade300),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              children: [
+                                // Bank logo
+                                if (_selectedBank != null)
+                                  Container(
+                                    width: 50,
+                                    height: 50,
+                                    margin: const EdgeInsets.only(right: 12),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(8),
+                                      color: Colors.grey.shade100,
+                                    ),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Image.network(
+                                        _selectedBank!.bankUrl,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (context, error, stack) {
+                                          return Icon(
+                                            Icons.account_balance,
+                                            color: Colors.grey.shade400,
+                                          );
+                                        },
+                                      ),
                                     ),
                                   )
-                                  .toList(),
-                          onChanged: (value) {
-                            if (mounted) {
-                              setState(() => _selectedBank = value);
-                            }
-                          },
-                          validator:
-                              (v) => v == null ? "Please select a bank" : null,
+                                else
+                                  Container(
+                                    width: 50,
+                                    height: 50,
+                                    margin: const EdgeInsets.only(right: 12),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(8),
+                                      color: Colors.grey.shade100,
+                                    ),
+                                    child: Icon(
+                                      Icons.account_balance,
+                                      color: Colors.grey.shade400,
+                                    ),
+                                  ),
+                                // Bank name or placeholder
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Select Bank',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.grey.shade600,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        _selectedBank?.name ?? 'Tap to select',
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w600,
+                                          color:
+                                              _selectedBank != null
+                                                  ? Colors.black
+                                                  : Colors.grey.shade400,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.arrow_forward_ios,
+                                  size: 16,
+                                  color: Colors.grey.shade600,
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 20),
+
+                        // Account Number Field
                         TextFormField(
                           keyboardType: TextInputType.number,
                           controller: _accountNumberController,
                           decoration: const InputDecoration(
                             labelText: "Account Number",
                             border: OutlineInputBorder(),
+                            prefixIcon: Icon(Icons.numbers),
                           ),
+                          maxLength: 10,
+                          onChanged: (_) {
+                            // Reset verification when account number changes
+                            ref
+                                .read(accountVerificationProvider.notifier)
+                                .reset();
+                          },
                           validator:
                               (v) =>
                                   v!.length != 10
                                       ? "Account Number must be 10 digits"
                                       : null,
                         ),
-                        const SizedBox(height: 40),
+                        const SizedBox(height: 12),
+
+                        // Verify Button
                         SizedBox(
                           width: double.infinity,
                           height: 50,
                           child: ElevatedButton(
-                            onPressed: _isSaving ? null : _submit,
+                            onPressed: _isVerifying ? null : _verifyAccount,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.blueAccent,
+                              backgroundColor: secondaryLight,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
+                            child:
+                                _isVerifying
+                                    ? const SizedBox(
+                                      width: 24,
+                                      height: 24,
+                                      child: CircularProgressIndicator(
+                                        color: Colors.white,
+                                        strokeWidth: 3,
+                                      ),
+                                    )
+                                    : const Text(
+                                      "Verify Account",
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: Colors.white,
+                                        // fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+
+                        // Verification Result Display
+                        if (verificationResult != null) ...[
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color:
+                                  verificationResult.isSuccess
+                                      ? Colors.green.shade50
+                                      : Colors.red.shade50,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color:
+                                    verificationResult.isSuccess
+                                        ? Colors.green
+                                        : Colors.red,
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(
+                                      verificationResult.isSuccess
+                                          ? Icons.check_circle
+                                          : Icons.error,
+                                      color:
+                                          verificationResult.isSuccess
+                                              ? Colors.green
+                                              : Colors.red,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      verificationResult.isSuccess
+                                          ? "Verification Successful"
+                                          : "Verification Failed",
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 16,
+                                        color:
+                                            verificationResult.isSuccess
+                                                ? Colors.green.shade900
+                                                : Colors.red.shade900,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  verificationResult.isSuccess
+                                      ? "Account Name: ${verificationResult.accountName}"
+                                      : verificationResult.errorMessage ?? "",
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color:
+                                        verificationResult.isSuccess
+                                            ? Colors.green.shade900
+                                            : Colors.red.shade900,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                        ],
+
+                        // Save Button (only enabled after successful verification)
+                        SizedBox(
+                          width: double.infinity,
+                          height: 50,
+                          child: ElevatedButton(
+                            onPressed:
+                                (verificationResult?.isSuccess ?? false)
+                                    ? (_isSaving ? null : _submit)
+                                    : null,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: primary,
+                              disabledBackgroundColor: Colors.grey.shade300,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(8),
                               ),
@@ -308,9 +677,9 @@ class _UpdateBankAccountScreenState
                                     : const Text(
                                       "Save Account Details",
                                       style: TextStyle(
-                                        fontSize: 18,
+                                        fontSize: 14,
                                         color: Colors.white,
-                                        fontWeight: FontWeight.bold,
+                                        // fontWeight: FontWeight.bold,
                                       ),
                                     ),
                           ),

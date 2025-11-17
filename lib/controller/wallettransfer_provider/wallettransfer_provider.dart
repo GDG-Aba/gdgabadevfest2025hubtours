@@ -17,7 +17,7 @@ class WalletUserInfo {
 
   factory WalletUserInfo.fromJson(Map<String, dynamic> json) {
     return WalletUserInfo(
-      fullName: json['fullName'] ?? json['accountName'] ?? '',
+      fullName: json['accountName'] ?? json['fullName'] ?? '',
       phoneNumber: json['phoneNumber'] ?? '',
       email: json['email'] ?? '',
     );
@@ -103,7 +103,6 @@ final walletTransferProvider =
 
 class WalletTransferNotifier extends StateNotifier<WalletTransferState> {
   final Ref ref;
-  // final Dio _dio;
 
   WalletTransferNotifier(this.ref) : super(WalletTransferState());
 
@@ -111,7 +110,7 @@ class WalletTransferNotifier extends StateNotifier<WalletTransferState> {
     state = WalletTransferState();
   }
 
-  // Verify wallet user by email
+  // Verify wallet user by email using the correct endpoint
   Future<void> verifyWalletUser(String email) async {
     if (email.trim().isEmpty) {
       state = state.copyWith(
@@ -132,10 +131,10 @@ class WalletTransferNotifier extends StateNotifier<WalletTransferState> {
     final dio = ref.read(apiServiceProvider);
 
     try {
-      const url = 'https://maxplug.xyz/app/verify-account';
+      const url = 'https://maxplug.xyz/app/verify-email';
 
       // Send as query parameter for GET request
-      final response = await dio.get(
+      final response = await dio.post(
         url,
         queryParameters: {'email': email.trim()},
       );
@@ -146,9 +145,7 @@ class WalletTransferNotifier extends StateNotifier<WalletTransferState> {
       final jsonResponse = response.data as Map<String, dynamic>?;
 
       if (response.statusCode == 200 && jsonResponse?['status'] == 'success') {
-        final userInfo = WalletUserInfo.fromJson(
-          jsonResponse!['data'] ?? jsonResponse,
-        );
+        final userInfo = WalletUserInfo.fromJson(jsonResponse!);
 
         state = state.copyWith(
           isVerifying: false,
@@ -196,7 +193,7 @@ class WalletTransferNotifier extends StateNotifier<WalletTransferState> {
         "transferType": "wallet_to_wallet",
         "source": "main_wallet",
         "amount": amount,
-        "recipientEmail": recipientEmail,
+        "email": recipientEmail,
         if (narration != null && narration.isNotEmpty) "narration": narration,
       };
 

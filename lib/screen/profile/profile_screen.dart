@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:maxplug/constants/colors.dart';
@@ -53,16 +53,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       bool canCheckBiometrics = await auth.canCheckBiometrics;
 
       if (!isBiometricSupported || !canCheckBiometrics) {
-        ref
-            .read(notificationNotifierProvider.notifier)
-            .show(
-              NotificationData(
-                title: 'Error',
-                message: "Biometrics not available on this device",
-                color: Colors.red,
-                icon: Icons.error,
-              ),
-            );
+        if (mounted) {
+          ref
+              .read(notificationNotifierProvider.notifier)
+              .show(
+                NotificationData(
+                  title: 'Error',
+                  message: "Biometrics not available on this device",
+                  color: Colors.red,
+                  icon: Icons.error,
+                ),
+              );
+        }
         return false;
       }
 
@@ -73,18 +75,64 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           stickyAuth: true,
         ),
       );
+    } on PlatformException catch (e) {
+      print("PlatformException: ${e.code} - ${e.message}");
+
+      if (mounted) {
+        String errorMessage;
+
+        // Handle specific error codes
+        switch (e.code) {
+          case 'no_fragment_activity':
+            errorMessage =
+                "Biometric authentication not properly configured. Please restart the app.";
+            break;
+          case 'NotAvailable':
+            errorMessage =
+                "Biometric authentication is not available on this device.";
+            break;
+          case 'NotEnrolled':
+            errorMessage =
+                "No biometrics enrolled. Please set up fingerprint or face ID in your device settings.";
+            break;
+          case 'LockedOut':
+            errorMessage =
+                "Too many attempts. Biometric authentication is temporarily locked.";
+            break;
+          case 'PermanentlyLockedOut':
+            errorMessage =
+                "Biometric authentication is permanently locked. Please unlock your device.";
+            break;
+          default:
+            errorMessage = "Error: ${e.message ?? 'Unknown error occurred'}";
+        }
+
+        ref
+            .read(notificationNotifierProvider.notifier)
+            .show(
+              NotificationData(
+                title: 'Biometric Error',
+                message: errorMessage,
+                color: Colors.red,
+                icon: Icons.error,
+              ),
+            );
+      }
+      return false;
     } catch (e) {
-      ref
-          .read(notificationNotifierProvider.notifier)
-          .show(
-            NotificationData(
-              title: 'Error activating biometrics!',
-              message: "Error using biometric auth: $e",
-              color: Colors.red,
-              icon: Icons.error,
-            ),
-          );
-      print("Error using biometric auth: $e");
+      debugPrint("Unexpected error using biometric auth: $e");
+      if (mounted) {
+        ref
+            .read(notificationNotifierProvider.notifier)
+            .show(
+              NotificationData(
+                title: 'Error',
+                message: "An unexpected error occurred. Please try again.",
+                color: Colors.red,
+                icon: Icons.error,
+              ),
+            );
+      }
       return false;
     }
   }
@@ -99,33 +147,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     const storage = FlutterSecureStorage();
     final dio = ref.read(apiServiceProvider);
 
-    await storage.delete(key: 'auth_token');
-    await storage.delete(key: 'token');
-    await storage.delete(key: 'access');
-    await storage.delete(key: 'refresh');
-    await storage.delete(key: 'username');
-
     try {
+      // Call logout API first
       await dio.post('https://maxplug.xyz/app/auth/logout');
-      print("Server logged out successfully.");
-    } on DioException catch (e) {
-      print(
-        'Logout API call failed, proceeding with local logout: ${e.response?.data['message'] ?? e.message}',
-      );
     } catch (e) {
-      print('Unexpected error during logout: $e');
+      print("Logout API failed but continuing: $e");
+      await storage.deleteAll();
+      ref.read(routerProvider).pushReplacementNamed(loginScreen);
     }
 
-    if (mounted) {
-      await storage.delete(key: 'auth_token');
-      ref.read(routerProvider).pushNamed(loginScreen);
-    }
+    // CLEAR ALL STORAGE
+    await storage.deleteAll();
 
-    if (mounted) {
-      setState(() {
-        _isLoggingOut = false;
-      });
-    }
+    if (!mounted) return;
+
+    // Navigate to login and clear navigation stack
+    ref.read(routerProvider).pushReplacementNamed(loginScreen);
+
+    // Reset state after navigation
+    setState(() {
+      _isLoggingOut = false;
+    });
   }
 
   void _showLogoutConfirmationDialog(BuildContext context) {
@@ -478,56 +520,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               // Show dialog to explain we need credentials
                               if (!mounted) return;
 
-                              final shouldContinue = await showDialog<bool>(
-                                context: context,
-                                builder:
-                                    (dialogContext) => AlertDialog(
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(16),
-                                      ),
-                                      title: Row(
-                                        children: [
-                                          Icon(
-                                            Icons.info_outline,
-                                            color: Colors.blue,
-                                          ),
-                                          SizedBox(width: 8),
-                                          AppText.body(
-                                            'Setup Biometric Login',
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ],
-                                      ),
-                                      content: AppText.body(
-                                        'For biometric login to work, you\'ll need to login with your password once after enabling this feature. Your credentials will be securely stored.',
-                                        fontSize: 14.sp,
-                                      ),
-                                      actions: [
-                                        TextButton(
-                                          onPressed:
-                                              () => Navigator.of(
-                                                dialogContext,
-                                              ).pop(false),
-                                          child: AppText.body(
-                                            'Cancel',
-                                            color: Colors.grey,
-                                          ),
-                                        ),
-                                        TextButton(
-                                          onPressed:
-                                              () => Navigator.of(
-                                                dialogContext,
-                                              ).pop(true),
-                                          child: AppText.body(
-                                            'OK',
-                                            color: primary,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                              );
-
-                              if (shouldContinue == true && mounted) {
+                              // if (shouldContinue == true && mounted) {
+                              if (mounted) {
                                 await storage.write(
                                   key: 'use_biometrics',
                                   value: 'true',
@@ -540,7 +534,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                     .read(notificationNotifierProvider.notifier)
                                     .show(
                                       NotificationData(
-                                        title: 'Success anabling biometrics!',
+                                        title: 'Success enabling biometrics!',
                                         message:
                                             "Biometric login enabled. Please login once with your password.",
                                         color: Colors.green,
@@ -561,8 +555,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           } else {
                             // User wants to DISABLE biometrics
                             await storage.delete(key: 'use_biometrics');
-                            await storage.delete(key: 'stored_email');
-                            await storage.delete(key: 'stored_password');
+                            await storage.delete(key: 'useremail');
+                            // await storage.delete(key: 'userpassword');
 
                             setState(() {
                               biometricLogin = false;

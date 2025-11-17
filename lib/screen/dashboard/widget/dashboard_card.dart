@@ -9,6 +9,7 @@ import 'package:maxplug/controller/auth_provider/user_provider.dart';
 import 'package:maxplug/controller/dashboard_provider/dashboard_data.dart';
 import 'package:maxplug/controller/dashboard_provider/dashboard_provider.dart';
 import 'package:maxplug/controller/dashboard_provider/referral_provider.dart';
+import 'package:maxplug/controller/verification_provider/verification_status_provider.dart';
 import 'package:maxplug/router/app_router.dart';
 import 'package:maxplug/router/route_constants.dart';
 import 'package:maxplug/utils/text.dart';
@@ -141,99 +142,139 @@ class DashBoardCard extends ConsumerWidget {
     );
   }
 
-  Widget buildAccountSection(context, WidgetRef ref) {
-    final asyncUsername = ref.watch(usernameProvider);
-    final asyncReferralData = ref.watch(referralNotifierProvider);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Container(
-          height: 30.h,
-          width: 220.w,
-          decoration: BoxDecoration(
-            border: Border.all(width: .5, color: black),
-            borderRadius: BorderRadius.circular(30.r),
-          ),
-          child: Row(
+  Widget buildAccountSection(BuildContext context, WidgetRef ref) {
+    // Watch the KYC verification provider
+    final kycApprovedAsync = ref.watch(verificationStatusNotifierProvider);
+
+    return kycApprovedAsync.when(
+      data: (isKycApproved) {
+        if (isKycApproved) {
+          // KYC approved → show account section
+          final asyncUsername = ref.watch(usernameProvider);
+          final asyncReferralData = ref.watch(referralNotifierProvider);
+
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Image.asset(maxplugLogo),
-              SizedBox(width: 5.w),
-
-              asyncUsername.when(
-                data: (username) {
-                  return SizedBox(
-                    width: 100,
-                    child: AppText.body(
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      username ?? 'John Doe',
-                      fontSize: 13.sp,
-                      color: black,
-                      fontWeight: FontWeight.w600,
+              Container(
+                height: 30.h,
+                width: 220.w,
+                decoration: BoxDecoration(
+                  border: Border.all(width: .5, color: black),
+                  borderRadius: BorderRadius.circular(30.r),
+                ),
+                child: Row(
+                  children: [
+                    Image.asset(maxplugLogo),
+                    SizedBox(width: 5.w),
+                    asyncUsername.when(
+                      data:
+                          (username) => SizedBox(
+                            width: 100,
+                            child: AppText.body(
+                              username ?? 'John Doe',
+                              fontSize: 13.sp,
+                              fontWeight: FontWeight.w600,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              color: black,
+                            ),
+                          ),
+                      loading:
+                          () => AppText.body(
+                            "Loading...",
+                            fontSize: 16.sp,
+                            fontWeight: FontWeight.w600,
+                            color: black,
+                          ),
+                      error:
+                          (err, stack) => AppText.body(
+                            "Welcome back!",
+                            fontSize: 16.sp,
+                            fontWeight: FontWeight.w600,
+                            color: black,
+                          ),
                     ),
-                  );
-                },
-                loading:
-                    () => AppText.body(
-                      "Loading...",
-                      fontSize: 16.sp,
-                      color: black,
-                      fontWeight: FontWeight.w600,
+                    SizedBox(width: 5.w),
+                    Container(height: 10, width: .5, color: black),
+                    SizedBox(width: 5.w),
+                    asyncReferralData.when(
+                      data:
+                          (data) => AppText.body(
+                            data.referralCode.toString(),
+                            fontSize: 10.sp,
+                            fontWeight: FontWeight.w700,
+                            color: black,
+                          ),
+                      loading:
+                          () => AppText.body(
+                            "loading...",
+                            fontSize: 10.sp,
+                            fontWeight: FontWeight.w700,
+                            color: black,
+                          ),
+                      error:
+                          (error, stack) => AppText.body(
+                            "N/A",
+                            fontSize: 10.sp,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.red,
+                          ),
                     ),
-                error:
-                    (err, stack) => AppText.body(
-                      "Welcome back!",
-                      fontSize: 16.sp,
-                      color: black,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  ],
+                ),
               ),
-              SizedBox(width: 5.w),
-              Container(height: 10, width: .5, color: black),
-              SizedBox(width: 5.w),
-
+              SizedBox(width: 10.w),
               asyncReferralData.when(
                 data:
-                    (data) => AppText.body(
-                      "${data.referralCode}",
-                      fontSize: 10.sp,
-                      color: black,
-                      fontWeight: FontWeight.w700,
+                    (data) => GestureDetector(
+                      onTap:
+                          () => _copyToClipboard(
+                            context,
+                            data.referralCode.toString(),
+                          ),
+                      child: SvgPicture.asset(copyIcon),
                     ),
-                loading:
-                    () => AppText.body(
-                      "loading...",
-                      fontSize: 10.sp,
-                      color: black,
-                      fontWeight: FontWeight.w700,
-                    ),
-                error:
-                    (error, stack) => AppText.body(
-                      "N/A",
-                      fontSize: 10.sp,
-                      color: Colors.red,
-                      fontWeight: FontWeight.w700,
-                    ),
+                loading: () => const SizedBox.shrink(),
+                error: (error, stack) => const SizedBox.shrink(),
               ),
             ],
-          ),
-        ),
-        SizedBox(width: 10.w),
-
-        // SvgPicture.asset(copyIcon),
-        asyncReferralData.when(
-          data:
-              (data) => GestureDetector(
-                onTap: () => _copyToClipboard(context, "${data.referralCode}"),
-                child: SvgPicture.asset(copyIcon),
+          );
+        } else {
+          // KYC not approved → show clickable notice
+          return GestureDetector(
+            onTap: () {
+              // Redirect to KYC verification page
+              ref.read(routerProvider).pushNamed(kycScreen);
+            },
+            child: Container(
+              width: double.infinity,
+              padding: EdgeInsets.symmetric(vertical: 12.h, horizontal: 16.w),
+              margin: EdgeInsets.symmetric(horizontal: 20.w),
+              decoration: BoxDecoration(
+                color: secondaryLight.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(12.r),
+                border: Border.all(color: secondary, width: 1),
               ),
-          loading:
-              () => const SizedBox.shrink(), // Don't show icon while loading
-          error:
-              (error, stack) =>
-                  const SizedBox.shrink(), // Don't show icon on error
-        ),
-      ],
+              child: Center(
+                child: AppText.body(
+                  "Click to Complete KYC",
+                  fontSize: 13.sp,
+                  fontWeight: FontWeight.w600,
+                  color: secondary,
+                ),
+              ),
+            ),
+          );
+        }
+      },
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error:
+          (error, stack) => AppText.body(
+            "Failed to load KYC status",
+            color: Colors.red,
+            fontSize: 14.sp,
+          ),
     );
   }
 
@@ -287,12 +328,12 @@ class DashBoardCard extends ConsumerWidget {
                       children: [
                         Icon(
                           transaction.status == '1'
-                              ? Icons.arrow_circle_up_rounded
-                              : Icons.arrow_circle_down_rounded,
+                              ? Icons.error_outline_outlined
+                              : Icons.check_circle_outline,
                           color:
                               transaction.status == '1'
-                                  ? Colors.green
-                                  : Colors.red,
+                                  ? Colors.red
+                                  : Colors.green,
                         ),
                         SizedBox(width: 5),
                         Expanded(
@@ -302,8 +343,9 @@ class DashBoardCard extends ConsumerWidget {
                               SizedBox(
                                 width: 70,
                                 child: AppText.body(
+                                  maxLines: 1,
                                   transaction.servicename,
-                                  fontSize: 15.sp,
+                                  fontSize: 10.sp,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),

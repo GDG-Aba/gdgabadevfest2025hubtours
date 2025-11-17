@@ -17,7 +17,7 @@ class SwapAirtimeScreen extends StatefulWidget {
 
 class _SwapAirtimeScreenState extends State<SwapAirtimeScreen> {
   String? selectedPaymentMethod;
-  String? selectedNetwork; 
+  String? selectedNetwork;
   int? selectedPlanIndex;
   final TextEditingController phoneController = TextEditingController();
   final TextEditingController amountController = TextEditingController();
@@ -57,6 +57,32 @@ class _SwapAirtimeScreenState extends State<SwapAirtimeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    void showComingSoonPopup() {
+      showDialog(
+        context: context,
+        builder: (context) {
+          return AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            title: const Text(
+              "Coming Soon",
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            content: const Text(
+              "This feature is not active currently. Please check back soon!",
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text("OK"),
+              ),
+            ],
+          );
+        },
+      );
+    }
+
     return Scaffold(
       backgroundColor: scaffoldBackgroundColor,
       appBar: CustomAppbar(title: "Airtime Swap"),
@@ -179,8 +205,7 @@ class _SwapAirtimeScreenState extends State<SwapAirtimeScreen> {
                   ),
                 ),
                 controller: amountController,
-                keyboardType:
-                    TextInputType.number,
+                keyboardType: TextInputType.number,
                 hint: "Enter Amount",
               ),
               SizedBox(height: 20.h),
@@ -199,7 +224,12 @@ class _SwapAirtimeScreenState extends State<SwapAirtimeScreen> {
 
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: AppButton.primary(title: "Continue"),
+                child: AppButton.primary(
+                  title: "Continue",
+                  onTap: () {
+                    showComingSoonPopup();
+                  },
+                ),
               ),
             ],
           ),

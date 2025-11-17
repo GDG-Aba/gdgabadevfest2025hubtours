@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:maxplug/constants/constants.dart';
 import 'package:maxplug/screen/services/widget/data_type_sheet.dart';
@@ -15,20 +16,90 @@ class SendBulkSmsScreen extends StatefulWidget {
 }
 
 class _SendBulkSmsScreenState extends State<SendBulkSmsScreen> {
-  String? selectedExamType;
-  final TextEditingController phoneController = TextEditingController();
-  final TextEditingController amountController = TextEditingController();
+  String? selectedSubject;
+  final TextEditingController senderController = TextEditingController();
+  final TextEditingController bulkNumbersController = TextEditingController();
+  final TextEditingController messageController = TextEditingController();
 
-  void _showPaymentMethodBottomSheet() {
+  int get bulkNumbersCount {
+    if (bulkNumbersController.text.isEmpty) return 0;
+    final numbers =
+        bulkNumbersController.text
+            .split(',')
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+    return numbers.length;
+  }
+
+  int get messageWordCount {
+    if (messageController.text.isEmpty) return 0;
+    final words =
+        messageController.text
+            .trim()
+            .split(RegExp(r'\s+'))
+            .where((w) => w.isNotEmpty)
+            .toList();
+    return words.length;
+  }
+
+  int get totalCost {
+    if (bulkNumbersCount == 0 || messageWordCount == 0) return 0;
+    final pricePerNumber = messageWordCount <= 30 ? 10 : 15;
+    return bulkNumbersCount * pricePerNumber;
+  }
+
+  void _showSubjectBottomSheet() {
     DataTypeBottomSheet.show(
       context: context,
-      selectedDataType: selectedExamType,
-      onDataTypeSelected: (paymentMethod) {
+      selectedDataType: selectedSubject,
+      onDataTypeSelected: (subject) {
         setState(() {
-          selectedExamType = paymentMethod;
+          selectedSubject = subject;
         });
       },
     );
+  }
+
+  void _showComingSoonPopup() {
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: const Text(
+            "Coming Soon",
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          content: const Text(
+            "This feature is not active currently. Please check back soon!",
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text("OK"),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    bulkNumbersController.addListener(() => setState(() {}));
+    messageController.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    senderController.dispose();
+    bulkNumbersController.dispose();
+    messageController.dispose();
+    super.dispose();
   }
 
   @override
@@ -50,14 +121,17 @@ class _SendBulkSmsScreenState extends State<SendBulkSmsScreen> {
               ),
               const SizedBox(height: 8),
               GestureDetector(
-                onTap: _showPaymentMethodBottomSheet,
+                onTap: _showSubjectBottomSheet,
                 child: Container(
                   width: double.infinity,
-                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
                   decoration: BoxDecoration(
                     border: Border.all(
                       color:
-                          selectedExamType != null
+                          selectedSubject != null
                               ? secondary.withOpacity(.5)
                               : black,
                       width: 1,
@@ -68,19 +142,20 @@ class _SendBulkSmsScreenState extends State<SendBulkSmsScreen> {
                     children: [
                       Expanded(
                         child: AppText.body(
-                          selectedExamType ?? "Select Subject",
+                          selectedSubject ?? "Select Subject",
                           fontSize: 14.sp,
                           color:
-                              selectedExamType != null
+                              selectedSubject != null
                                   ? black
                                   : Colors.grey[600]!,
                         ),
                       ),
-                      Icon(Icons.arrow_drop_down, color: black),
+                      const Icon(Icons.arrow_drop_down, color: black),
                     ],
                   ),
                 ),
               ),
+
               SizedBox(height: 20.h),
               AppText.body(
                 "Sender",
@@ -89,67 +164,86 @@ class _SendBulkSmsScreenState extends State<SendBulkSmsScreen> {
               ),
               const SizedBox(height: 8),
               AppTextField2(
-                controller: phoneController,
+                controller: senderController,
                 keyboardType: TextInputType.text,
                 hint: "Enter Sender Name",
               ),
+
               SizedBox(height: 20.h),
-              AppText.body(
-                "Bulk Numbers",
-                fontSize: 15.sp,
-                fontWeight: FontWeight.w500,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  AppText.body(
+                    "Bulk Numbers",
+                    fontSize: 15.sp,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  AppText.body(
+                    "$bulkNumbersCount numbers",
+                    fontSize: 14.sp,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ],
               ),
               const SizedBox(height: 8),
               AppTextField2(
                 maxLines: 4,
-                controller: phoneController,
-                keyboardType: TextInputType.phone,
+                controller: bulkNumbersController,
+                keyboardType: TextInputType.number,
                 hint: "Enter bulk numbers separated with commas",
+                formatter: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9,]')),
+                ],
               ),
+
               SizedBox(height: 20.h),
-              AppText.body(
-                "Message",
-                fontSize: 15.sp,
-                fontWeight: FontWeight.w500,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  AppText.body(
+                    "Message",
+                    fontSize: 15.sp,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  AppText.body(
+                    "$messageWordCount words",
+                    fontSize: 14.sp,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ],
               ),
               const SizedBox(height: 8),
               AppTextField2(
                 maxLines: 4,
-                controller: phoneController,
+                controller: messageController,
                 keyboardType: TextInputType.text,
                 hint: "Enter Message",
               ),
+
               SizedBox(height: 20.h),
-              AppText.body(
-                "Amount",
-                fontSize: 15.sp,
-                fontWeight: FontWeight.w500,
-              ),
-              const SizedBox(height: 8),
-              AppTextField2(
-                prefixIcon: Padding(
-                  padding: const EdgeInsets.only(left: 8, right: 4),
-                  child: Container(
-                    width: 30.w,
-                    height: 30.h,
-                    decoration: BoxDecoration(
-                      color: primaryLight,
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                    child: Center(child: AppText.amount("₦", color: white)),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  AppText.body(
+                    "Total Cost",
+                    fontSize: 15.sp,
+                    fontWeight: FontWeight.w500,
                   ),
-                ),
-                controller: amountController,
-                keyboardType:
-                    TextInputType.number, // Changed from phone to number
-                hint: "Enter Amount",
+                  AppText.body(
+                    "₦$totalCost",
+                    fontSize: 14.sp,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ],
               ),
 
               SizedBox(height: 20.h),
-
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: AppButton.primary(title: "Continue"),
+                child: AppButton.primary(
+                  title: "Continue",
+                  onTap: _showComingSoonPopup,
+                ),
               ),
             ],
           ),

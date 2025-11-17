@@ -11,7 +11,6 @@ import 'package:maxplug/widgets/app_text_field.dart';
 import 'package:maxplug/widgets/custom_appbar.dart';
 
 // Import necessary dependencies from the CardRelatedIssuesScreen example:
-import 'package:maxplug/controller/auth_provider/auth_dio_client.dart';
 import 'package:maxplug/controller/notification_provider/notification_notifier.dart';
 import 'package:maxplug/controller/notification_provider/notification_state.dart';
 import 'package:maxplug/utils/notification_tab.dart';
