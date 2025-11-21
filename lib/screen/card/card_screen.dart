@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:maxplug/constants/constants.dart';
-import 'package:maxplug/controller/auth_provider/user_provider.dart';
 import 'package:maxplug/controller/card_provider/card_model.dart';
 import 'package:maxplug/controller/card_provider/virtual_card_provider.dart';
 import 'package:maxplug/controller/dashboard_provider/dashboard_data.dart';
@@ -30,6 +29,7 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
   String selectedCurrency = 'NGN';
   int? expandedCardIndex;
   int currentCardIndex = 0;
+  String currentCardBalance = '0.00';
   final PageController _pageController = PageController();
 
   @override
@@ -201,6 +201,9 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
                   });
                 },
                 cardId: cards[currentCardIndex].cardID.toString(),
+                // isFrozen:
+                //     cards[currentCardIndex].status?.toLowerCase() == 'frozen',
+                currentBalance: currentCardBalance,
               ),
 
               SizedBox(height: 10.h),
@@ -269,6 +272,8 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
                     CurrencyToggle(
                       selectedCurrency: selectedCurrency,
                       onCurrencyChanged: (currency) {
+                        print('cards[currentCardIndex].balance.toString()');
+                        print(cards[currentCardIndex].balance.toString());
                         setState(() {
                           selectedCurrency = currency;
                           _resetCardView(0);

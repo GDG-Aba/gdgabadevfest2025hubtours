@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:maxplug/constants/colors.dart';
 import 'package:maxplug/screen/card/widgets/wallet_selection_sheet.dart';
-import 'package:maxplug/utils/amount_formatter.dart';
 import 'package:maxplug/utils/currency_formatter.dart';
 import 'package:maxplug/utils/text.dart';
 import 'package:maxplug/widgets/app_button.dart';
@@ -31,9 +30,9 @@ class _CardWithdrawScreenState extends State<CardWithdrawScreen> {
   // Sample wallet options
   final List<String> walletOptions = [
     'MaxPlug Wallet',
-    'Trust Wallet',
-    'MetaMask',
-    'Coinbase Wallet',
+    // 'Trust Wallet',
+    // 'MetaMask',
+    // 'Coinbase Wallet',
   ];
 
   void _showWalletBottomSheet() {

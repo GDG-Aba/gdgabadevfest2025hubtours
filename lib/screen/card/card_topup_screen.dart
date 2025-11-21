@@ -53,9 +53,9 @@ class _CardTopUpScreenState extends ConsumerState<CardTopUpScreen> {
   // Sample wallet options
   final List<String> walletOptions = [
     'MaxPlug Wallet',
-    'Trust Wallet',
-    'MetaMask',
-    'Coinbase Wallet',
+    // 'Trust Wallet',
+    // 'MetaMask',
+    // 'Coinbase Wallet',
   ];
 
   void _showWalletBottomSheet() {

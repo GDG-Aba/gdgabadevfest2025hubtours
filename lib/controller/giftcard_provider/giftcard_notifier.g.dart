@@ -6,7 +6,7 @@ part of 'giftcard_notifier.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$giftcardNotifierHash() => r'1870b9ff4aca423e1fe37bdeff4ad2cb1b2a7cd7';
+String _$giftcardNotifierHash() => r'e79ad5ce56f2fd553cfe9d55b13d3bfa37b1bf35';
 
 /// See also [GiftcardNotifier].
 @ProviderFor(GiftcardNotifier)

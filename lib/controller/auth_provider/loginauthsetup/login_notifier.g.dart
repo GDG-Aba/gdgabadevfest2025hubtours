@@ -6,7 +6,7 @@ part of 'login_notifier.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$loginNotifierHash() => r'3fc92ee5f6e51dc690e1f9955dba97f648ae2fcd';
+String _$loginNotifierHash() => r'847c1d9da503017932de4b176a668d91af9c2f6d';
 
 /// See also [LoginNotifier].
 @ProviderFor(LoginNotifier)

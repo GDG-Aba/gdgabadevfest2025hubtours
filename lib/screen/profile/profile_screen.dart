@@ -430,13 +430,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   .read(routerProvider)
                                   .pushNamed(updatePersonalInfo),
                         ),
-                        _buildSettingsItem(
-                          'KYC Verification',
-                          Icons.chevron_right,
-                          onTap:
-                              () =>
-                                  ref.read(routerProvider).pushNamed(kycScreen),
-                        ),
+                        isVerified
+                            ? _buildSettingsItem(
+                              'KYC Verification',
+                              Icons.verified,
+                              onTap: () {
+                                ref
+                                    .read(notificationNotifierProvider.notifier)
+                                    .show(
+                                      NotificationData(
+                                        title: 'Notice!',
+                                        message:
+                                            "Your KYC Verification has been completed successfully.",
+                                        color: Colors.green,
+                                        icon: Icons.warning,
+                                      ),
+                                    );
+                              },
+                            )
+                            : _buildSettingsItem(
+                              'KYC Verification',
+                              Icons.chevron_right,
+                              onTap:
+                                  () => ref
+                                      .read(routerProvider)
+                                      .pushNamed(kycScreen),
+                            ),
                         _buildSettingsItem(
                           onTap:
                               () => ref
@@ -555,7 +574,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           } else {
                             // User wants to DISABLE biometrics
                             await storage.delete(key: 'use_biometrics');
-                            await storage.delete(key: 'useremail');
+                            // await storage.delete(key: 'useremail');
                             // await storage.delete(key: 'userpassword');
 
                             setState(() {

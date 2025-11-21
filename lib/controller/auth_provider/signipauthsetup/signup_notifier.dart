@@ -2,6 +2,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:maxplug/controller/auth_provider/user_provider.dart';
+import 'package:maxplug/controller/dashboard_provider/dashboard_provider.dart';
+import 'package:maxplug/controller/kyc_provider/kyc_status_provider.dart';
+import 'package:maxplug/controller/profile_update_provider/personal_info_provider.dart';
+import 'package:maxplug/controller/verification_provider/verification_status_provider.dart';
+import 'package:maxplug/router/app_router.dart';
+import 'package:maxplug/router/route_constants.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:dio/dio.dart';
 import 'signup_state.dart';
@@ -100,7 +107,7 @@ class SignupNotifier extends _$SignupNotifier {
             data: {
               'message': 'Validation error',
               'errors': {
-                'accesspin': ['The accesspin must be 5 digits.'],
+                'accesspin': ['The accesspin must be 4 digits.'],
                 // You can add other fields here
               },
             },
@@ -132,12 +139,12 @@ class SignupNotifier extends _$SignupNotifier {
       if (checklocaldb.statusCode == 200 ||
           checklocaldb.data['status'] == 200) {
         // // save fcm token to backend
-        // print('checklocaldb');
-        // print(checklocaldb);
-        // print('checklocaldb.data');
-        // print(checklocaldb.data);
-        // print("checklocaldb.data['data']['token']['access']");
-        // print(checklocaldb.data['data']['token']['access']);
+        print('checklocaldb');
+        print(checklocaldb);
+        print('checklocaldb.data');
+        print(checklocaldb.data);
+        print("checklocaldb.data['data']['token']['access']");
+        print(checklocaldb.data['data']['token']['access']);
 
         // ✅ Save locally
         final localData = checklocaldb.data['data'];
@@ -198,6 +205,14 @@ class SignupNotifier extends _$SignupNotifier {
 
         state = SignupSuccess();
         print('SignupSuccess CALLED');
+
+        // ✅ INVALIDATE ALL PROVIDERS TO REFRESH DATA
+        ref.invalidate(usernameProvider);
+        ref.invalidate(personalInfoNotifierProvider);
+        ref.invalidate(verificationStatusNotifierProvider);
+        ref.invalidate(dashboardNotifierProvider);
+        ref.invalidate(kycStatusNotifierProvider);
+        ref.read(routerProvider).pushReplacementNamed(homeNav);
       } else {
         throw Exception('User not verified in local database.');
       }

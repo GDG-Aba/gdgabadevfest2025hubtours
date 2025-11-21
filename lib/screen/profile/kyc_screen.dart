@@ -667,6 +667,8 @@ class _KycScreenState extends ConsumerState<KycScreen> {
               : await verificationController.submitLevelTwoVerification();
 
       // Show notification based on result
+      print('result');
+      print(result);
       ref
           .read(notificationNotifierProvider.notifier)
           .show(
@@ -680,11 +682,13 @@ class _KycScreenState extends ConsumerState<KycScreen> {
               icon: result['success'] == true ? Icons.check : Icons.error,
             ),
           );
-
-      // Invalidate providers to refresh data
-      ref.invalidate(verificationStatusNotifierProvider);
-      ref.invalidate(kycStatusNotifierProvider);
+      if (levelNumber == 2) {
+        // Invalidate providers to refresh data
+        ref.invalidate(verificationStatusNotifierProvider);
+        ref.invalidate(kycStatusNotifierProvider);
+      }
     } catch (e) {
+      print(e.toString());
       ref
           .read(notificationNotifierProvider.notifier)
           .show(

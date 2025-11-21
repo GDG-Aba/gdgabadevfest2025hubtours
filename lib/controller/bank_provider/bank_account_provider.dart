@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:maxplug/controller/bank_provider/bankmodel.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -62,6 +64,35 @@ class BankAccountNotifier extends _$BankAccountNotifier {
     } catch (e) {
       // General parsing or unexpected errors
       throw Exception('An unexpected error occurred during bank fetch: $e');
+    }
+  }
+
+  //
+  // Add this method to your BankAccountNotifier class
+
+  Future<Map<String, dynamic>?> getExistingAccountDetails() async {
+    try {
+      final dio = ref.watch(authenticatedDioProvider);
+
+      final response = await dio.get(_apiUrl);
+
+      if (response.statusCode == 200) {
+        final data = response.data['userAccountData'];
+        // Adjust these keys based on your actual API response structure
+        return {
+          'accountName': data['accountName'] ?? data['name'],
+          'bankName': data['bankName'] ?? data['email'],
+          'accountNumber': data['accountNumber'] ?? data['phone'],
+        };
+      } else if (response.statusCode == 404) {
+        // No existing account details found
+        return null;
+      } else {
+        throw Exception('Failed to load account details');
+      }
+    } catch (e) {
+      print('Error fetching existing account details: $e');
+      return null;
     }
   }
 

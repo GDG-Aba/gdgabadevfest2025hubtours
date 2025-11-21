@@ -15,13 +15,26 @@ Future<bool> verificationStatusNotifier(Ref ref) async {
 
   const storage = FlutterSecureStorage();
 
-  // 1. Get user identifier (username/email) from secure storage.
+  // 1. Check storage first for kycstatus (updated on login)
+  final kycStatus = await storage.read(key: 'kycstatus');
+  print('KYC Status from storage: $kycStatus');
+
+  // If kycstatus is 'true', return immediately without API call
+  if (kycStatus == 'verified') {
+    print('KYC already verified from login response - skipping API call');
+    ref.keepAlive();
+    return true;
+  }
+
+  // 2. If kycstatus is not true, proceed with API verification
+  print('KYC status not verified, checking with backend...');
+
+  // Get user identifier (username/email) from secure storage.
   final useremail = await storage.read(key: 'useremail');
 
   if (useremail == null) {
     print('useremail is null');
     // Cannot check status without an identifier
-    // return false;
   }
 
   // Add a simple delay to prevent hammering the API during rapid reloads
@@ -50,10 +63,11 @@ Future<bool> verificationStatusNotifier(Ref ref) async {
     final isVerified = apiVerified && level1Approved && level2Approved;
 
     print('Final Verification Status: $isVerified');
-    ref.keepAlive();
 
-    if (isVerified == true) {
-      print('isVerified IS VERIFIED, CALLING MAXPLUG ENDPOINT NOW');
+    // If verification is successful, update kycstatus in storage
+    if (isVerified) {
+      print('Verification successful - updating kycstatus in storage');
+      await storage.write(key: 'kycstatus', value: 'verified');
     } else {
       // Log why verification failed
       if (!apiVerified) {
@@ -65,15 +79,16 @@ Future<bool> verificationStatusNotifier(Ref ref) async {
       if (!level2Approved) {
         print('Verification failed: Level 2 not approved');
       }
+      // Update kycstatus to false in storage
     }
 
+    ref.keepAlive();
     return isVerified;
   } on DioException catch (e) {
     print('DioException caught in verificationStatusNotifier:');
 
     // Check if the error response data is a String
     if (e.response?.data is String && e.response!.data.contains('not found')) {
-      // Return false on "not found" but don't throw
       return false;
     }
 
@@ -107,16 +122,13 @@ class VerificationController extends _$VerificationController {
   }
 
   Future<Map<String, dynamic>> submitLevelOneVerification() async {
-    print('VerificationController CALLED');
-    print('VerificationController CALLED');
+    print('submitLevelOneVerification CALLED');
+
     try {
       final dio = ref.watch(authenticatedDioProvider);
       final response = await dio.get(
         'https://maxplug.sharpshopper.ng/checkverificationstatus',
       );
-
-      // print('Verification API Response Data:');
-      // print(response.data);
 
       final kycdetails = response.data['kycDetails'];
       print('kycdetails');
@@ -131,10 +143,7 @@ class VerificationController extends _$VerificationController {
         "nin": kycdetails['nin']?.toString() ?? '',
       };
 
-      // print('upgradeBody: $upgradeBody');
       final kycvalidationdio = ref.read(apiServiceProvider);
-      // final token = await _storage.read(key: 'auth_token');
-      // print('token: $token');
 
       final upgradeResponse = await kycvalidationdio.post(
         'https://maxplug.xyz/app/account/upgrade',
@@ -148,6 +157,15 @@ class VerificationController extends _$VerificationController {
         await _storage.write(key: 'levelonekycapproval', value: 'true');
         await _storage.write(key: 'levelonekycerror', value: '');
 
+        // Check if both levels are now approved
+        final level2Approved =
+            await _storage.read(key: 'leveltwokycapproval') == 'true';
+        if (level2Approved) {
+          // Both levels approved, update kycstatus
+          await _storage.write(key: 'kycstatus', value: 'verified');
+          print('Both levels approved - kycstatus updated to verified');
+        }
+
         final result = {
           'success': true,
           'message': 'Level 1 verification successful',
@@ -156,7 +174,7 @@ class VerificationController extends _$VerificationController {
         // Update state with result
         state = result;
 
-        // Invalidate verification status to refresh with new approval status
+        // Invalidate verification status to refresh
         ref.invalidate(verificationStatusNotifierProvider);
 
         return result;
@@ -171,7 +189,7 @@ class VerificationController extends _$VerificationController {
 
         state = result;
 
-        // Invalidate verification status to refresh with new approval status
+        // Invalidate verification status to refresh
         ref.invalidate(verificationStatusNotifierProvider);
 
         return result;
@@ -204,7 +222,7 @@ class VerificationController extends _$VerificationController {
 
       state = result;
 
-      // Invalidate verification status to refresh with new approval status
+      // Invalidate verification status to refresh
       ref.invalidate(verificationStatusNotifierProvider);
 
       return result;
@@ -219,7 +237,7 @@ class VerificationController extends _$VerificationController {
 
       state = result;
 
-      // Invalidate verification status to refresh with new approval status
+      // Invalidate verification status to refresh
       ref.invalidate(verificationStatusNotifierProvider);
 
       return result;
@@ -294,6 +312,15 @@ class VerificationController extends _$VerificationController {
         await _storage.write(key: 'leveltwokycapproval', value: 'true');
         await _storage.write(key: 'leveltwokycerror', value: '');
 
+        // Check if level 1 is also approved
+        final level1Approved =
+            await _storage.read(key: 'levelonekycapproval') == 'true';
+        if (level1Approved) {
+          // Both levels approved, update kycstatus
+          await _storage.write(key: 'kycstatus', value: 'verified');
+          print('Both levels approved - kycstatus updated to verified');
+        }
+
         final result = {
           'success': true,
           'message': 'Level 2 verification successful',
@@ -336,7 +363,6 @@ class VerificationController extends _$VerificationController {
       return result;
     }
   }
-  //
 
   // Helper method to check current approval status
   Future<Map<String, bool>> getCurrentApprovalStatus() async {
@@ -362,6 +388,16 @@ class VerificationController extends _$VerificationController {
         value: level2.toString(),
       );
     }
+
+    // Check if both levels are now approved and update kycstatus
+    final level1Approved =
+        await _storage.read(key: 'levelonekycapproval') == 'true';
+    final level2Approved =
+        await _storage.read(key: 'leveltwokycapproval') == 'true';
+
+    if (level1Approved && level2Approved) {
+      await _storage.write(key: 'kycstatus', value: 'verified');
+    } else {}
 
     // Invalidate verification status to refresh with new approval status
     ref.invalidate(verificationStatusNotifierProvider);

@@ -7,10 +7,11 @@ import 'package:maxplug/controller/dashboard_provider/dashboard_provider.dart';
 import 'package:maxplug/controller/kyc_provider/kyc_status_provider.dart';
 import 'package:maxplug/controller/profile_update_provider/personal_info_provider.dart';
 import 'package:maxplug/controller/verification_provider/verification_status_provider.dart';
+import 'package:maxplug/router/app_router.dart';
+import 'package:maxplug/router/route_constants.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:dio/dio.dart';
 import 'login_state.dart';
-
 part 'login_notifier.g.dart';
 
 @Riverpod(keepAlive: true)
@@ -133,7 +134,6 @@ class LoginNotifier extends _$LoginNotifier {
     print({'email': email, 'password': password});
     state = LoginLoading();
     final storage = const FlutterSecureStorage();
-
     try {
       final dio = Dio(
         BaseOptions(
@@ -149,11 +149,15 @@ class LoginNotifier extends _$LoginNotifier {
         data: {'email': email, 'password': password},
       );
 
-      print('USER LOGIN DETAILS');
-      print('Email: $email');
+      // print('USER LOGIN DETAILS');
+      // print('Email: $email');
+      // print('response: $response');
 
       final token = response.data['token'];
       final name = response.data['name'];
+      final phone = response.data['phone'];
+      final kyc = response.data['kyc'];
+      await storage.write(key: 'kycstatus', value: kyc);
 
       if (token == null || token is! String || token.isEmpty) {
         throw Exception('Authentication token missing or invalid.');
@@ -165,7 +169,12 @@ class LoginNotifier extends _$LoginNotifier {
       // Check local backend (Django)
       final checklocaldb = await dio.post(
         'https://maxplug.sharpshopper.ng/userlogincheck',
-        data: {'email': email, 'password': password, 'fullname': name},
+        data: {
+          'email': email,
+          'password': password,
+          'fullname': name,
+          'phone': phone,
+        },
       );
 
       if (checklocaldb.statusCode == 200 ||
@@ -209,7 +218,7 @@ class LoginNotifier extends _$LoginNotifier {
         ref.invalidate(kycStatusNotifierProvider);
 
         state = LoginSuccess();
-        print('LoginSuccess CALLED - All providers invalidated');
+        ref.read(routerProvider).pushReplacementNamed(homeNav);
       } else {
         throw Exception('User not verified in local database.');
       }

@@ -26,14 +26,18 @@ class _UpdateBankAccountScreenState
   BankData? _selectedBank;
   bool _isSaving = false;
   bool _isVerifying = false;
-  bool _showBankList = false;
+  bool _isLoadingExistingDetails = true;
   String _searchQuery = '';
+
+  // To store existing account details
+  Map<String, dynamic>? _existingAccountDetails;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.invalidate(bankAccountNotifierProvider);
+      _loadExistingAccountDetails();
     });
   }
 
@@ -42,6 +46,64 @@ class _UpdateBankAccountScreenState
     _accountNumberController.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  /// Loads existing account details from the server
+  Future<void> _loadExistingAccountDetails() async {
+    setState(() {
+      _isLoadingExistingDetails = true;
+    });
+
+    try {
+      final details =
+          await ref
+              .read(bankAccountNotifierProvider.notifier)
+              .getExistingAccountDetails();
+
+      if (details != null && mounted) {
+        setState(() {
+          _existingAccountDetails = details;
+          // Pre-fill the account number if it exists
+          if (details['accountNumber'] != null) {
+            _accountNumberController.text = details['accountNumber'];
+          }
+        });
+
+        // Try to match and select the bank from the list
+        _preselectBankFromExistingDetails();
+      }
+    } catch (e) {
+      // Handle error silently or show a notification
+      debugPrint('Error loading existing account details: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoadingExistingDetails = false;
+        });
+      }
+    }
+  }
+
+  /// Preselects the bank based on existing account details
+  void _preselectBankFromExistingDetails() {
+    if (_existingAccountDetails == null) return;
+
+    final banksAsync = ref.read(bankListProvider);
+    banksAsync.whenData((banks) {
+      final bankName = _existingAccountDetails!['bankName'];
+      if (bankName != null) {
+        final matchingBank = banks.firstWhere(
+          (bank) => bank.name.toLowerCase() == bankName.toLowerCase(),
+          orElse: () => banks.first,
+        );
+
+        if (mounted) {
+          setState(() {
+            _selectedBank = matchingBank;
+          });
+        }
+      }
+    });
   }
 
   /// Verifies the account number with the selected bank
@@ -153,6 +215,9 @@ class _UpdateBankAccountScreenState
 
       // Reset verification state after successful save
       ref.read(accountVerificationProvider.notifier).reset();
+
+      // Reload existing account details
+      await _loadExistingAccountDetails();
     } catch (e) {
       ref
           .read(notificationNotifierProvider.notifier)
@@ -433,6 +498,71 @@ class _UpdateBankAccountScreenState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // Existing Account Details Card (if available)
+                        if (_existingAccountDetails != null &&
+                            !_isLoadingExistingDetails) ...[
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: Colors.blue.shade50,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: Colors.blue.shade200,
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(
+                                      Icons.info_outline,
+                                      color: Colors.blue.shade700,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Current Account Details',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 16,
+                                        color: Colors.blue.shade900,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                _buildDetailRow(
+                                  'Account Name:',
+                                  _existingAccountDetails!['accountName'] ??
+                                      'N/A',
+                                ),
+                                const SizedBox(height: 8),
+                                _buildDetailRow(
+                                  'Bank Name:',
+                                  _existingAccountDetails!['bankName'] ?? 'N/A',
+                                ),
+                                const SizedBox(height: 8),
+                                _buildDetailRow(
+                                  'Account Number:',
+                                  _existingAccountDetails!['accountNumber'] ??
+                                      'N/A',
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          const Text(
+                            'Update Account Details',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+
                         // Bank Selection Card
                         InkWell(
                           onTap: () => _showBankListBottomSheet(banks),
@@ -573,7 +703,6 @@ class _UpdateBankAccountScreenState
                                       style: TextStyle(
                                         fontSize: 14,
                                         color: Colors.white,
-                                        // fontWeight: FontWeight.bold,
                                       ),
                                     ),
                           ),
@@ -679,7 +808,6 @@ class _UpdateBankAccountScreenState
                                       style: TextStyle(
                                         fontSize: 14,
                                         color: Colors.white,
-                                        // fontWeight: FontWeight.bold,
                                       ),
                                     ),
                           ),
@@ -694,6 +822,29 @@ class _UpdateBankAccountScreenState
           NotificationTab(),
         ],
       ),
+    );
+  }
+
+  Widget _buildDetailRow(String label, String value) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: Colors.blue.shade900,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            value,
+            style: TextStyle(fontSize: 14, color: Colors.blue.shade800),
+          ),
+        ),
+      ],
     );
   }
 }

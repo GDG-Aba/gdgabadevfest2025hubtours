@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:intl/intl.dart'; // Added for date formatting
+import 'package:intl/intl.dart';
 import 'package:maxplug/constants/colors.dart';
 import 'package:maxplug/controller/notification_provider/notification_notifier.dart';
 import 'package:maxplug/controller/notification_provider/notification_state.dart';
-import 'package:maxplug/controller/savings_provider/savings_notifier_new.dart'; // Corrected import
+import 'package:maxplug/controller/savings_provider/savings_notifier_new.dart';
+import 'package:maxplug/screen/services/widget/view_savings_screen.dart';
 import 'package:maxplug/utils/notification_tab.dart';
 import 'package:maxplug/utils/text.dart';
 import 'package:maxplug/widgets/app_button.dart';
@@ -14,7 +15,6 @@ import 'package:maxplug/widgets/app_text_field.dart';
 import 'package:maxplug/widgets/custom_appbar.dart';
 import 'package:maxplug/widgets/pin_sheet.dart';
 
-// New Screen Name
 class SavingsScreen extends ConsumerStatefulWidget {
   const SavingsScreen({super.key});
 
@@ -27,7 +27,6 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
   final TextEditingController amountController = TextEditingController();
   final dateFormatter = DateFormat('yyyy-MM-dd');
 
-  // Fields for API payload
   String? selectedInterestCategory;
   DateTime? selectedWithdrawalDate;
 
@@ -44,10 +43,9 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: Theme.of(context).colorScheme.copyWith(
-              primary:
-                  primary, // Assuming 'primary' color is defined in constants/colors.dart
-            ),
+            colorScheme: Theme.of(
+              context,
+            ).colorScheme.copyWith(primary: primary),
           ),
           child: child!,
         );
@@ -201,7 +199,6 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
   Widget build(BuildContext context) {
     final savingsState = ref.watch(savingsCreationNotifierProvider);
 
-    // Listening for state changes to show SnackBar/Notification
     ref.listen<SavingsCreationState>(savingsCreationNotifierProvider, (
       previous,
       next,
@@ -220,7 +217,7 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
                   icon: Icons.check_box,
                 ),
               );
-          // Optional: Clear form after success
+          // Clear form after success
           savingNameController.clear();
           amountController.clear();
           setState(() {
@@ -243,19 +240,18 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
       );
     });
 
-    // FIX: Ensure all sealed class states are handled to determine isProcessing
     final isProcessing = savingsState.when(
       initial: () => false,
       loading: () => true,
       success: (message) => false,
-      error: (message) => false, // ADDED: Set to false when an error occurs
+      error: (message) => false,
     );
 
     return Stack(
       children: [
         Scaffold(
           backgroundColor: scaffoldBackgroundColor,
-          appBar: const CustomAppbar(title: "Create Savings Plan"),
+          appBar: CustomAppbar(title: "Create Savings Plan"),
           body: Stack(
             children: [
               Padding(
@@ -265,6 +261,87 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SizedBox(height: 20.h),
+
+                      // Quick Access Card to View Savings
+                      Container(
+                        padding: EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              primary.withOpacity(0.1),
+                              primary.withOpacity(0.05),
+                            ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: primary.withOpacity(0.3)),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: primary.withOpacity(0.2),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Icon(
+                                Icons.savings_outlined,
+                                color: primary,
+                                size: 28,
+                              ),
+                            ),
+                            SizedBox(width: 16),
+                            GestureDetector(
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder:
+                                        (context) => const ViewSavingsScreen(),
+                                  ),
+                                );
+                              },
+                              child: Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    AppText.body(
+                                      "My Savings Plans",
+                                      fontSize: 16.sp,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    SizedBox(height: 4),
+                                    AppText.body(
+                                      "View and manage your savings",
+                                      fontSize: 12.sp,
+                                      color: Colors.grey.shade600,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder:
+                                        (context) => const ViewSavingsScreen(),
+                                  ),
+                                );
+                              },
+                              icon: Icon(
+                                Icons.arrow_forward_ios,
+                                color: primary,
+                                size: 20,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      SizedBox(height: 24.h),
 
                       // Saving Name
                       AppText.body(
