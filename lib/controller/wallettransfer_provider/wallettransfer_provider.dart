@@ -179,6 +179,7 @@ class WalletTransferNotifier extends StateNotifier<WalletTransferState> {
   // Perform wallet-to-wallet transfer
   Future<WalletTransferResponse> transferToWallet({
     required String recipientEmail,
+    required String pin,
     required double amount,
     String? narration,
   }) async {
@@ -194,7 +195,8 @@ class WalletTransferNotifier extends StateNotifier<WalletTransferState> {
         "source": "main_wallet",
         "amount": amount,
         "email": recipientEmail,
-        if (narration != null && narration.isNotEmpty) "narration": narration,
+        "pin": pin,
+        // if (narration != null && narration.isNotEmpty) "narration": narration,
       };
 
       print('body');

@@ -1,13 +1,15 @@
+// ignore_for_file: await_only_futures
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:maxplug/constants/constants.dart';
+import 'package:maxplug/controller/airtime_data_provider/network_provider.dart';
 import 'package:maxplug/controller/airtime_data_provider/purchase_notifier.dart';
+import 'package:maxplug/controller/dashboard_provider/dashboard_provider.dart';
 import 'package:maxplug/controller/notification_provider/notification_notifier.dart';
 import 'package:maxplug/controller/notification_provider/notification_state.dart';
-import 'package:maxplug/screen/services/widget/data_selection_sheets.dart';
 import 'package:maxplug/utils/notification_tab.dart';
 import 'package:maxplug/utils/text.dart';
 import 'package:maxplug/widgets/app_button.dart';
@@ -23,69 +25,248 @@ class BuyDataScreen extends ConsumerStatefulWidget {
 }
 
 class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
-  int selectedNetworkIndex = 0;
-  String selectedNetworkName = 'MTN';
-  DataType? selectedDataType;
-  DataPlan? selectedDataPlan;
   final TextEditingController phoneController = TextEditingController();
-  final TextEditingController amountController = TextEditingController();
 
-  NetworkProvider get selectedNetwork =>
-      NetworkData.networks[selectedNetworkIndex];
+  int? selectedNetworkIndex;
+  String? detectedNetworkName;
+  String? selectedDataType;
+  Map<String, dynamic>? selectedDataPlan;
 
-  void _selectDataPlan(DataPlan plan) {
+  List<String> availableDataTypes = [];
+  List<Map<String, dynamic>> availableDataPlans = [];
+
+  bool isLoadingTypes = false;
+  bool isLoadingPlans = false;
+  bool hasDetectedNetwork = false;
+
+  @override
+  void initState() {
+    super.initState();
+    phoneController.addListener(_onPhoneNumberChanged);
+  }
+
+  void _onPhoneNumberChanged() {
+    final phone = phoneController.text.trim();
+    if (phone.length >= 4 && !hasDetectedNetwork) {
+      _detectNetwork(phone);
+    } else if (phone.length < 4) {
+      setState(() {
+        selectedNetworkIndex = null;
+        detectedNetworkName = null;
+        hasDetectedNetwork = false;
+        selectedDataType = null;
+        selectedDataPlan = null;
+        availableDataTypes = [];
+        availableDataPlans = [];
+      });
+    }
+  }
+
+  Future<void> _detectNetwork(String phone) async {
+    final asyncNetworks = ref.read(getNetworksProvider);
+
+    await asyncNetworks.when(
+      data: (networks) {
+        final prefix = phone.substring(0, 4);
+
+        for (int i = 0; i < networks.length; i++) {
+          final network = networks[i];
+          final prefixes = network.prefix.split('|');
+
+          if (prefixes.contains(prefix)) {
+            setState(() {
+              selectedNetworkIndex = i;
+              detectedNetworkName = network.network;
+              hasDetectedNetwork = true;
+            });
+
+            // Auto-fetch data types after network detection
+            _fetchDataTypes(network.network);
+            break;
+          }
+        }
+
+        if (selectedNetworkIndex == null) {
+          ref
+              .read(notificationNotifierProvider.notifier)
+              .show(
+                NotificationData(
+                  title: 'Network Detection',
+                  message:
+                      'Could not detect network from phone number. Please select manually.',
+                  color: Colors.orange,
+                  icon: Icons.info,
+                ),
+              );
+        }
+      },
+      loading: () {},
+      error: (error, stack) {
+        ref
+            .read(notificationNotifierProvider.notifier)
+            .show(
+              NotificationData(
+                title: 'Error',
+                message: 'Failed to load networks: $error',
+                color: Colors.red,
+                icon: Icons.error,
+              ),
+            );
+      },
+    );
+  }
+
+  Future<void> _fetchDataTypes(String network) async {
+    setState(() {
+      isLoadingTypes = true;
+      selectedDataType = null;
+      selectedDataPlan = null;
+      availableDataPlans = [];
+    });
+
+    try {
+      final dio = ref.read(apiServiceProvider);
+      final response = await dio.get(
+        'https://maxplug.xyz/app/service/get-types/$network',
+      );
+
+      print('Data Types Response: ${response.data}');
+
+      if (response.data is List) {
+        setState(() {
+          availableDataTypes = List<String>.from(response.data);
+          isLoadingTypes = false;
+        });
+      } else {
+        throw Exception('Invalid response format for data types');
+      }
+    } catch (e) {
+      print('Error fetching data types: $e');
+      setState(() {
+        isLoadingTypes = false;
+      });
+      ref
+          .read(notificationNotifierProvider.notifier)
+          .show(
+            NotificationData(
+              title: 'Error',
+              message: 'Failed to load data types: $e',
+              color: Colors.red,
+              icon: Icons.error,
+            ),
+          );
+    }
+  }
+
+  Future<void> _fetchDataPlans(String network, String type) async {
+    print('_fetchDataPlans CALLED');
+    setState(() {
+      isLoadingPlans = true;
+      selectedDataPlan = null;
+    });
+
+    try {
+      final dio = ref.read(apiServiceProvider);
+      final response = await dio.get(
+        'https://maxplug.xyz/app/service/get-plans/$network/$type',
+      );
+
+      print('Data Plans Response: ${response.data}');
+
+      if (response.data is List) {
+        final allPlans = List<Map<String, dynamic>>.from(
+          response.data.map((item) => Map<String, dynamic>.from(item)),
+        );
+
+        // Filter plans by selected type
+        final filteredPlans =
+            allPlans
+                .where(
+                  (plan) =>
+                      plan['type']?.toString().toUpperCase() ==
+                      type.toUpperCase(),
+                )
+                .toList();
+
+        setState(() {
+          availableDataPlans = filteredPlans;
+          isLoadingPlans = false;
+        });
+
+        if (filteredPlans.isEmpty) {
+          ref
+              .read(notificationNotifierProvider.notifier)
+              .show(
+                NotificationData(
+                  title: 'Info',
+                  message: 'No plans available for $type',
+                  color: Colors.orange,
+                  icon: Icons.info,
+                ),
+              );
+        }
+      } else {
+        throw Exception('Invalid response format for data plans');
+      }
+    } catch (e) {
+      print('Error fetching data plans: $e');
+      setState(() {
+        isLoadingPlans = false;
+      });
+      ref
+          .read(notificationNotifierProvider.notifier)
+          .show(
+            NotificationData(
+              title: 'Error',
+              message: 'Failed to load data plans: $e',
+              color: Colors.red,
+              icon: Icons.error,
+            ),
+          );
+    }
+  }
+
+  void _onNetworkManuallySelected(int index, String networkName) {
+    setState(() {
+      selectedNetworkIndex = index;
+      detectedNetworkName = networkName;
+      hasDetectedNetwork = true;
+      selectedDataType = null;
+      selectedDataPlan = null;
+      availableDataPlans = [];
+    });
+    _fetchDataTypes(networkName);
+  }
+
+  void _onDataTypeSelected(String? type) {
+    if (type != null && detectedNetworkName != null) {
+      setState(() {
+        selectedDataType = type;
+      });
+      print('detectedNetworkName');
+      print(detectedNetworkName);
+      print('type');
+      print(type);
+      _fetchDataPlans(detectedNetworkName!, type);
+    }
+  }
+
+  void _onDataPlanSelected(Map<String, dynamic> plan) {
     setState(() {
       selectedDataPlan = plan;
-      amountController.text = plan.price.toStringAsFixed(0);
     });
   }
-
-  void _showDataTypeBottomSheet() {
-    if (selectedNetwork.dataTypes.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("No data types available for ${selectedNetwork.name}"),
-          backgroundColor: Colors.orange,
-        ),
-      );
-      return;
-    }
-
-    DataTypeSelection.show(
-      context: context,
-      dataTypes: selectedNetwork.dataTypes,
-      selectedType: selectedDataType,
-      networkColor: selectedNetwork.primaryColor,
-    ).then((result) {
-      if (result != null) {
-        setState(() {
-          selectedDataType = result;
-          selectedDataPlan = null;
-          amountController.clear();
-        });
-      }
-    });
-  }
-
-  // bool _isFormValid() {
-  //   return selectedDataType != null &&
-  //       phoneController.text.trim().isNotEmpty &&
-  //       selectedDataPlan != null &&
-  //       amountController.text.trim().isNotEmpty;
-  // }
 
   @override
   Widget build(BuildContext context) {
-    // final asyncNetworks = ref.watch(getNetworksProvider);
+    final asyncNetworks = ref.watch(getNetworksProvider);
     final purchaseState = ref.watch(purchaseNotifierProvider);
 
-    // Listening for state changes to show SnackBar or dialog
     ref.listen<PurchaseState>(purchaseNotifierProvider, (previous, next) {
       next.when(
         initial: () {},
         loading: () {},
         success: (message) {
-          // Hide any loading indicators
           ref
               .read(notificationNotifierProvider.notifier)
               .show(
@@ -96,9 +277,17 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
                   icon: Icons.check_box,
                 ),
               );
-          // ScaffoldMessenger.of(
-          //   context,
-          // ).showSnackBar(SnackBar(content: Text(message)));
+          // Reset form after successful purchase
+          setState(() {
+            phoneController.clear();
+            selectedNetworkIndex = null;
+            detectedNetworkName = null;
+            hasDetectedNetwork = false;
+            selectedDataType = null;
+            selectedDataPlan = null;
+            availableDataTypes = [];
+            availableDataPlans = [];
+          });
         },
         error: (message) {
           ref
@@ -122,8 +311,6 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
       error: (message) => false,
     );
 
-    // START FIX: Wrap the entire Scaffold in a Stack to allow the loading overlay
-    // to cover the AppBar as well.
     return Stack(
       children: [
         Scaffold(
@@ -138,73 +325,8 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SizedBox(height: 10.h),
-                      AppText.body(
-                        "Select Network",
-                        fontSize: 15.sp,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: List.generate(NetworkData.networks.length, (
-                          index,
-                        ) {
-                          final bool isSelected = selectedNetworkIndex == index;
-                          final network = NetworkData.networks[index];
 
-                          return GestureDetector(
-                            onTap: () {
-                              setState(() {
-                                selectedNetworkIndex = index;
-                                selectedDataType = null;
-                                selectedDataPlan = null;
-                                amountController.clear();
-                              });
-                            },
-                            child: AnimatedContainer(
-                              duration: Duration(milliseconds: 10),
-                              height: 72.h,
-                              width: 72.w,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Stack(
-                                children: [
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(10),
-                                    child: Image.asset(
-                                      network.logo,
-                                      width: 60,
-                                      height: 60,
-                                      fit: BoxFit.cover,
-                                    ),
-                                  ),
-                                  if (isSelected)
-                                    Positioned(
-                                      bottom: -2.h,
-                                      right: -3.w,
-                                      child: SvgPicture.asset(chcekIcon),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          );
-                        }),
-                      ),
-
-                      SizedBox(height: 20.h),
-
-                      // Data Type Selection
-                      DataSelectionButton(
-                        label: "Data Type",
-                        selectedValue: selectedDataType?.name,
-                        placeholder: "Select data type",
-                        onTap: _showDataTypeBottomSheet,
-                      ),
-
-                      SizedBox(height: 20.h),
-
-                      // Mobile Number Input
+                      // Step 1: Phone Number Input
                       AppText.body(
                         "Mobile Number",
                         fontSize: 15.sp,
@@ -214,158 +336,310 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
                       AppTextField2(
                         controller: phoneController,
                         keyboardType: TextInputType.phone,
-                        hint: "Enter mobile number",
-                        formatter: [FilteringTextInputFormatter.digitsOnly],
+                        hint: "Enter mobile number (e.g., 08012345678)",
+                        formatter: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(11),
+                        ],
                       ),
-                      SizedBox(height: 20.h),
 
-                      // Data Plans Section
-                      if (selectedDataType != null) ...[
-                        AppText.body(
-                          "Select Data Plan",
-                          fontSize: 15.sp,
-                          fontWeight: FontWeight.w500,
-                        ),
+                      if (hasDetectedNetwork &&
+                          detectedNetworkName != null) ...[
                         SizedBox(height: 12.h),
-                        GridView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: selectedDataType!.plans.length,
-                          gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 2,
-                                mainAxisSpacing: 12,
-                                crossAxisSpacing: 12,
-                                childAspectRatio: 1.3,
-                              ),
-                          itemBuilder: (context, index) {
-                            final plan = selectedDataType!.plans[index];
-                            final bool isSelected = selectedDataPlan == plan;
-
-                            return GestureDetector(
-                              onTap: () => _selectDataPlan(plan),
-                              child: AnimatedContainer(
-                                duration: Duration(
-                                  milliseconds: 10,
-                                ), // 10ms animation
-                                padding: EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color:
-                                      isSelected
-                                          ? selectedNetwork.primaryColor
-                                              .withOpacity(.1)
-                                          : Colors.grey.withOpacity(.1),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color:
-                                        isSelected
-                                            ? selectedNetwork.primaryColor
-                                                .withOpacity(0.5)
-                                            : Colors.grey.withOpacity(.4),
-                                    width: 2,
-                                  ),
-                                ),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    AppText.body(
-                                      plan.size,
-                                      fontWeight: FontWeight.w600,
-                                      color:
-                                          isSelected
-                                              ? selectedNetwork.primaryColor
-                                              : black,
-                                      textAlign: TextAlign.center,
-                                      fontSize: 16.sp,
-                                    ),
-                                    SizedBox(height: 2),
-                                    AppText.body(
-                                      plan.validity,
-                                      fontSize: 12.sp,
-                                      color: Colors.grey.shade600,
-                                      textAlign: TextAlign.center,
-                                    ),
-                                    SizedBox(height: 6),
-                                    AppText.amount(
-                                      plan.priceText,
-                                      color:
-                                          isSelected
-                                              ? selectedNetwork.primaryColor
-                                              : black,
-                                      fontWeight:
-                                          isSelected
-                                              ? FontWeight.w700
-                                              : FontWeight.w600,
-                                      fontSize: 14.sp,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ] else ...[
                         Container(
-                          padding: EdgeInsets.all(20),
+                          padding: EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: Colors.grey.shade100,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.grey.shade300),
+                            color: Colors.green.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: Colors.green.withOpacity(0.3),
+                            ),
                           ),
-                          child: Column(
+                          child: Row(
                             children: [
                               Icon(
-                                Icons.data_usage,
-                                size: 48,
-                                color: Colors.grey.shade400,
+                                Icons.check_circle,
+                                color: Colors.green,
+                                size: 20,
                               ),
-                              SizedBox(height: 12),
-                              AppText.body(
-                                "Select a data type to view available plans",
-                                fontSize: 14.sp,
-                                color: Colors.grey.shade600,
-                                textAlign: TextAlign.center,
+                              SizedBox(width: 8),
+                              Text(
+                                'Network detected: $detectedNetworkName',
+                                style: TextStyle(
+                                  color: Colors.green.shade700,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
                             ],
                           ),
                         ),
                       ],
 
-                      const SizedBox(height: 24),
+                      SizedBox(height: 20.h),
 
-                      // Amount Display
-                      AppText.body(
-                        "Amount",
-                        fontSize: 15.sp,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      const SizedBox(height: 8),
-                      AppTextField2(
-                        controller: amountController,
-                        keyboardType: TextInputType.number,
-                        readOnly: true,
-                        hint:
-                            selectedDataPlan != null
-                                ? "₦${selectedDataPlan!.price.toStringAsFixed(0)}"
-                                : "Amount will auto-fill when you select a plan",
-                        prefix: AppText.body("₦ "),
-                      ),
+                      // Step 2: Network Selection (Manual Override)
+                      if (phoneController.text.length >= 4) ...[
+                        AppText.body(
+                          "Select Network ${hasDetectedNetwork ? '(Change if needed)' : ''}",
+                          fontSize: 15.sp,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        const SizedBox(height: 12),
+                        asyncNetworks.when(
+                          data: (networks) {
+                            return Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: List.generate(networks.length, (index) {
+                                final network = networks[index];
+                                final bool isSelected =
+                                    selectedNetworkIndex == index;
 
-                      // Plan Details (when plan is selected)
+                                return GestureDetector(
+                                  onTap:
+                                      () => _onNetworkManuallySelected(
+                                        index,
+                                        network.network,
+                                      ),
+                                  child: AnimatedContainer(
+                                    duration: Duration(milliseconds: 200),
+                                    height: 72.h,
+                                    width: 72.w,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(12),
+                                      // border: Border.all(
+                                      //   color:
+                                      //       isSelected
+                                      //           ? primary
+                                      //           : Colors.transparent,
+                                      //   width: 2,
+                                      // ),
+                                    ),
+                                    child: Stack(
+                                      children: [
+                                        ClipRRect(
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                          child: Image.asset(
+                                            'assets/images/${network.network.toLowerCase()}.png',
+                                            width: 60,
+                                            height: 60,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (
+                                              context,
+                                              error,
+                                              stackTrace,
+                                            ) {
+                                              return Container(
+                                                color: Colors.grey.shade300,
+                                                child: Center(
+                                                  child: Text(
+                                                    network.network.substring(
+                                                      0,
+                                                      1,
+                                                    ),
+                                                    style: TextStyle(
+                                                      fontSize: 24,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                    ),
+                                                  ),
+                                                ),
+                                              );
+                                            },
+                                          ),
+                                        ),
+                                        if (isSelected)
+                                          Positioned(
+                                            bottom: 0,
+                                            right: 0,
+                                            child: Icon(
+                                              Icons.check_circle,
+                                              color: primary,
+                                              size: 24,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              }),
+                            );
+                          },
+                          loading:
+                              () => Center(child: CircularProgressIndicator()),
+                          error:
+                              (error, stack) => Container(
+                                padding: EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: Colors.red.withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  'Error loading networks: $error',
+                                  style: TextStyle(color: Colors.red),
+                                ),
+                              ),
+                        ),
+                        SizedBox(height: 20.h),
+                      ],
+
+                      // Step 3: Data Type Selection
+                      if (hasDetectedNetwork &&
+                          availableDataTypes.isNotEmpty) ...[
+                        AppText.body(
+                          "Data Type",
+                          fontSize: 15.sp,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            border: Border.all(color: Colors.grey.shade300),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<String>(
+                              value: selectedDataType,
+                              hint: Text('Select data type'),
+                              isExpanded: true,
+                              items:
+                                  availableDataTypes.map((type) {
+                                    return DropdownMenuItem(
+                                      value: type,
+                                      child: Text(type),
+                                    );
+                                  }).toList(),
+                              onChanged: _onDataTypeSelected,
+                            ),
+                          ),
+                        ),
+                        SizedBox(height: 20.h),
+                      ],
+
+                      if (isLoadingTypes)
+                        Center(child: CircularProgressIndicator()),
+
+                      // Step 4: Data Plans Grid
+                      if (selectedDataType != null && !isLoadingPlans) ...[
+                        AppText.body(
+                          "Select Data Plan",
+                          fontSize: 15.sp,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        SizedBox(height: 12.h),
+
+                        if (availableDataPlans.isEmpty)
+                          Container(
+                            padding: EdgeInsets.all(20),
+                            decoration: BoxDecoration(
+                              color: Colors.grey.shade100,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Column(
+                              children: [
+                                Icon(
+                                  Icons.data_usage,
+                                  size: 48,
+                                  color: Colors.grey.shade400,
+                                ),
+                                SizedBox(height: 12),
+                                AppText.body(
+                                  "No plans available for this data type",
+                                  fontSize: 14.sp,
+                                  color: Colors.grey.shade600,
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            ),
+                          )
+                        else
+                          GridView.builder(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: availableDataPlans.length,
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 2,
+                                  mainAxisSpacing: 12,
+                                  crossAxisSpacing: 12,
+                                  childAspectRatio: 1.3,
+                                ),
+                            itemBuilder: (context, index) {
+                              final plan = availableDataPlans[index];
+                              final bool isSelected =
+                                  selectedDataPlan?['id'] == plan['id'];
+
+                              return GestureDetector(
+                                onTap: () => _onDataPlanSelected(plan),
+                                child: AnimatedContainer(
+                                  duration: Duration(milliseconds: 200),
+                                  padding: EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        isSelected
+                                            ? primary.withOpacity(.1)
+                                            : Colors.grey.withOpacity(.1),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color:
+                                          isSelected
+                                              ? primary
+                                              : Colors.grey.withOpacity(.4),
+                                      width: 2,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      AppText.body(
+                                        plan['datasize'] ?? '',
+                                        fontWeight: FontWeight.w600,
+                                        color: isSelected ? primary : black,
+                                        textAlign: TextAlign.center,
+                                        fontSize: 16.sp,
+                                      ),
+                                      SizedBox(height: 2),
+                                      AppText.body(
+                                        '${plan['day'] ?? ''} days',
+                                        fontSize: 12.sp,
+                                        color: Colors.grey.shade600,
+                                        textAlign: TextAlign.center,
+                                      ),
+                                      SizedBox(height: 6),
+                                      AppText.amount(
+                                        '₦${plan['price']}',
+                                        color: isSelected ? primary : black,
+                                        fontWeight:
+                                            isSelected
+                                                ? FontWeight.w700
+                                                : FontWeight.w600,
+                                        fontSize: 14.sp,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                      ],
+
+                      if (isLoadingPlans)
+                        Center(child: CircularProgressIndicator()),
+
+                      // Purchase Summary
                       if (selectedDataPlan != null) ...[
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 20),
                         Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: selectedNetwork.primaryColor.withOpacity(
-                              0.1,
-                            ),
+                            color: primary.withOpacity(0.1),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: selectedNetwork.primaryColor.withOpacity(
-                                0.2,
-                              ),
-                            ),
+                            border: Border.all(color: primary.withOpacity(0.2)),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -374,43 +648,43 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
                                 children: [
                                   Icon(
                                     Icons.info_outline,
-                                    color: selectedNetwork.primaryColor,
+                                    color: primary,
                                     size: 20,
                                   ),
                                   const SizedBox(width: 8),
                                   AppText.body(
-                                    "Plan Details",
+                                    "Purchase Summary",
                                     fontSize: 16.sp,
                                     fontWeight: FontWeight.w600,
-                                    color: selectedNetwork.primaryColor,
+                                    color: primary,
                                   ),
                                 ],
                               ),
                               const SizedBox(height: 12),
                               _buildDetailRow(
                                 "Network",
-                                selectedNetwork.name,
+                                detectedNetworkName ?? '',
                                 Icons.network_cell,
                               ),
                               _buildDetailRow(
+                                "Phone",
+                                phoneController.text,
+                                Icons.phone,
+                              ),
+                              _buildDetailRow(
                                 "Data Type",
-                                selectedDataType!.name,
-                                selectedDataType!.icon,
+                                selectedDataType ?? '',
+                                Icons.category,
                               ),
                               _buildDetailRow(
                                 "Data Size",
-                                selectedDataPlan!.size,
+                                selectedDataPlan!['datasize'] ?? '',
                                 Icons.data_usage,
                               ),
                               _buildDetailRow(
                                 "Validity",
-                                selectedDataPlan!.validity,
+                                '${selectedDataPlan!['day']} days',
                                 Icons.access_time,
-                              ),
-                              _buildDetailRow(
-                                "Description",
-                                selectedDataPlan!.description,
-                                Icons.description,
                               ),
                               const Divider(height: 20),
                               Row(
@@ -423,8 +697,8 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
                                     fontWeight: FontWeight.w600,
                                   ),
                                   AppText.amount(
-                                    "₦${selectedDataPlan!.price.toStringAsFixed(0)}",
-                                    color: selectedNetwork.primaryColor,
+                                    "₦${selectedDataPlan!['price']}",
+                                    color: primary,
                                     fontWeight: FontWeight.w700,
                                     fontSize: 18.sp,
                                   ),
@@ -435,237 +709,60 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
                         ),
                       ],
 
-                      // Purchase Summary
-                      if (selectedDataType != null ||
-                          selectedDataPlan != null) ...[
-                        const SizedBox(height: 20),
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: secondary.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: secondary.withOpacity(0.2),
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              AppText.body(
-                                "Purchase Summary",
-                                fontSize: 16.sp,
-                                fontWeight: FontWeight.w600,
-                                color: primary,
-                              ),
-                              const SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  Container(
-                                    width: 20,
-                                    height: 20,
-                                    decoration: BoxDecoration(
-                                      color: selectedNetwork.primaryColor
-                                          .withOpacity(0.2),
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: Icon(
-                                      Icons.network_cell,
-                                      color: selectedNetwork.primaryColor,
-                                      size: 12,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    "Network: ${selectedNetwork.name}",
-                                    style: TextStyle(fontSize: 14.sp),
-                                  ),
-                                ],
-                              ),
-                              if (selectedDataType != null) ...[
-                                const SizedBox(height: 4),
-                                Row(
-                                  children: [
-                                    Icon(
-                                      selectedDataType!.icon,
-                                      color: selectedNetwork.primaryColor,
-                                      size: 16,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      "Type: ${selectedDataType!.name}",
-                                      style: TextStyle(fontSize: 14.sp),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                              if (selectedDataPlan != null) ...[
-                                const SizedBox(height: 4),
-                                Row(
-                                  children: [
-                                    Icon(
-                                      Icons.data_usage,
-                                      color: secondary,
-                                      size: 16,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      "Plan: ${selectedDataPlan!.displayName}",
-                                      style: TextStyle(fontSize: 14.sp),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                              if (phoneController.text.isNotEmpty) ...[
-                                const SizedBox(height: 4),
-                                Row(
-                                  children: [
-                                    Icon(
-                                      Icons.phone,
-                                      color: secondary,
-                                      size: 16,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      "Phone: ${phoneController.text}",
-                                      style: TextStyle(fontSize: 14.sp),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ],
-
                       const SizedBox(height: 40),
 
-                      // Continue Button
+                      // Purchase Button
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                         child: AppButton.primary(
-                          title: "Continue",
-                          // onTap: _isFormValid() ? () {} : null,
-                          onTap: () async {
-                            String? pin = await PinKeypad.show(
-                              context,
-                              title: 'Secure Access',
-                              subtitle:
-                                  'Please enter your 4-digit PIN to continue',
-                              accentColor: primary,
-                            );
+                          title: "Purchase Data",
+                          onTap:
+                              selectedDataPlan != null
+                                  ? () async {
+                                    String? pin = await PinKeypad.show(
+                                      context,
+                                      title: 'Secure Access',
+                                      subtitle:
+                                          'Please enter your 4-digit PIN to continue',
+                                      accentColor: primary,
+                                    );
 
-                            //
+                                    if (pin == null || pin.isEmpty) {
+                                      ref
+                                          .read(
+                                            notificationNotifierProvider
+                                                .notifier,
+                                          )
+                                          .show(
+                                            NotificationData(
+                                              title: 'Error!',
+                                              message:
+                                                  "PIN not entered. Transaction aborted.",
+                                              color: Colors.red,
+                                              icon: Icons.error,
+                                            ),
+                                          );
+                                      return;
+                                    }
 
-                            if (phoneController.text.trim().isEmpty) {
-                              ref
-                                  .read(notificationNotifierProvider.notifier)
-                                  .show(
-                                    NotificationData(
-                                      title: 'Error!',
-                                      message: "Please enter a mobile number.",
-                                      color: Colors.red,
-                                      icon: Icons.error,
-                                    ),
-                                  );
-                              return; // Stop execution if validation fails
-                            }
+                                    final requestBody = {
+                                      "network": detectedNetworkName,
+                                      "type": selectedDataType,
+                                      "plan": selectedDataPlan!['id'],
+                                      "phone": phoneController.text,
+                                      "service": "data",
+                                      "pin": pin,
+                                    };
 
-                            if (amountController.text.trim().isEmpty ||
-                                int.tryParse(amountController.text) == null) {
-                              ref
-                                  .read(notificationNotifierProvider.notifier)
-                                  .show(
-                                    NotificationData(
-                                      title: 'Error!',
-                                      message: "Please enter a valid amount.",
-                                      color: Colors.red,
-                                      icon: Icons.error,
-                                    ),
-                                  );
-                              return;
-                            }
+                                    print(
+                                      'Purchase Request Body: $requestBody',
+                                    );
 
-                            if (amountController.text.trim().isEmpty ||
-                                int.tryParse(amountController.text) == null) {
-                              ref
-                                  .read(notificationNotifierProvider.notifier)
-                                  .show(
-                                    NotificationData(
-                                      title: 'Error!',
-                                      message: "Please enter a valid amount.",
-                                      color: Colors.red,
-                                      icon: Icons.error,
-                                    ),
-                                  );
-                              return;
-                            }
-
-                            // Get the networks data synchronously
-                            // final networksData =
-                            //     ref.read(getNetworksProvider).asData?.value;
-
-                            // final airtimeNetworks =
-                            //     networksData
-                            //         ?.where((n) => n.airtime == 'On')
-                            //         .toList() ??
-                            //     [];
-
-                            //
-
-                            if (pin != null && pin.isNotEmpty) {
-                              print('pin');
-                              print(pin);
-
-                              if (selectedNetworkIndex == 0) {
-                                setState(() {
-                                  selectedNetworkName = 'MTN';
-                                });
-                              } else if (selectedNetworkIndex == 1) {
-                                setState(() {
-                                  selectedNetworkName = 'Airtel';
-                                });
-                              } else if (selectedNetworkIndex == 2) {
-                                setState(() {
-                                  selectedNetworkName = 'Glo';
-                                });
-                              } else if (selectedNetworkIndex == 3) {
-                                setState(() {
-                                  selectedNetworkName = '9mobile';
-                                });
-                              }
-
-                              // Construct the full request body including the PIN
-                              final requestBody = {
-                                "network": selectedNetworkName,
-                                "type": "VTU",
-                                "plan": selectedDataPlan!.id,
-                                "amount": int.parse(amountController.text),
-                                "phone": phoneController.text,
-                                "service": "data",
-                                "pin": pin,
-                              };
-
-                              // Now you can call your API service with the request body
-                              ref
-                                  .read(purchaseNotifierProvider.notifier)
-                                  .processTransaction(requestBody);
-                            } else {
-                              ref
-                                  .read(notificationNotifierProvider.notifier)
-                                  .show(
-                                    NotificationData(
-                                      title: 'Error!',
-                                      message:
-                                          "PIN not entered. Transaction aborted.",
-                                      color: Colors.red,
-                                      icon: Icons.error,
-                                    ),
-                                  );
-                              print("PIN not entered. Transaction aborted.");
-                            }
-
-                            //
-                          },
+                                    ref
+                                        .read(purchaseNotifierProvider.notifier)
+                                        .processTransaction(requestBody);
+                                  }
+                                  : null,
                         ),
                       ),
 
@@ -675,13 +772,9 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
                 ),
               ),
               const NotificationTab(),
-
-              // The loading overlay logic was removed from here.
             ],
           ),
         ),
-        // END FIX: The loading overlay is now a child of the root Stack,
-        // ensuring it covers the entire screen, including the AppBar.
         if (isProcessing)
           const IgnorePointer(
             child: Opacity(
@@ -699,11 +792,7 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
-          Icon(
-            icon,
-            color: selectedNetwork.primaryColor.withOpacity(0.7),
-            size: 16,
-          ),
+          Icon(icon, color: primary.withOpacity(0.7), size: 16),
           const SizedBox(width: 8),
           Text(
             "$label: ",
@@ -726,8 +815,8 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
 
   @override
   void dispose() {
+    phoneController.removeListener(_onPhoneNumberChanged);
     phoneController.dispose();
-    amountController.dispose();
     super.dispose();
   }
 }

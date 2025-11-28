@@ -282,372 +282,397 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     final String? profileImageUrl = asyncProfileData.value?.profileImageUrl;
 
-    return Scaffold(
-      backgroundColor: scaffoldBackgroundColor,
-      body: Stack(
-        children: [
-          SafeArea(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      GestureDetector(
-                        onTap:
-                            () => ref
-                                .read(routerProvider)
-                                .pushNamed(updatePersonalInfo),
-                        child: Stack(
-                          children: [
-                            _buildProfileAvatar(profileImageUrl),
-                            Positioned(
-                              left: 40.w,
-                              right: 0,
-                              top: 40.h,
-                              child: Container(
-                                padding: EdgeInsets.all(5),
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Color(0xffDDF2B4),
-                                ),
-                                child: Icon(Icons.edit, color: black, size: 12),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                asyncUsername.when(
-                                  data: (username) {
-                                    return SizedBox(
-                                      child: AppText.body(
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        username ?? 'John Doe',
-                                        fontSize: 13.sp,
-                                        color: black,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    );
-                                  },
-                                  loading:
-                                      () => AppText.body(
-                                        "Loading...",
-                                        fontSize: 16.sp,
-                                        color: black,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                  error:
-                                      (err, stack) => AppText.body(
-                                        "Welcome back!",
-                                        fontSize: 16.sp,
-                                        color: black,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                ),
-                                SizedBox(width: 4),
-                                if (isVerified && !isVerificationLoading)
-                                  Icon(
-                                    Icons.verified,
-                                    color: secondary,
-                                    size: 15,
-                                  ),
-                                if (isVerificationLoading)
-                                  SizedBox(
-                                    height: 15,
-                                    width: 15,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: secondary,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            SizedBox(height: 4),
-                            RichText(
-                              text: TextSpan(
-                                text: 'KYC Status: ',
-                                style: GoogleFonts.inclusiveSans(
-                                  fontSize: 14.sp,
-                                  color: Colors.grey[600],
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                children: [
-                                  TextSpan(
-                                    text:
-                                        isVerificationLoading
-                                            ? 'Checking...'
-                                            : statusText,
-                                    style: TextStyle(
-                                      color:
-                                          isVerificationLoading
-                                              ? Colors.blue
-                                              : statusColor,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  SizedBox(height: 20),
-
-                  _buildSectionTitle('Personal'),
-                  SizedBox(height: 10),
-                  Container(
-                    padding: EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: black.withOpacity(0.05),
-                          blurRadius: 20,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
-                    ),
-                    child: Column(
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        backgroundColor: scaffoldBackgroundColor,
+        body: Stack(
+          children: [
+            SafeArea(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        _buildSettingsItem(
-                          'Update Personal info',
-                          Icons.chevron_right,
+                        GestureDetector(
                           onTap:
                               () => ref
                                   .read(routerProvider)
                                   .pushNamed(updatePersonalInfo),
+                          child: Stack(
+                            children: [
+                              _buildProfileAvatar(profileImageUrl),
+                              Positioned(
+                                left: 40.w,
+                                right: 0,
+                                top: 40.h,
+                                child: Container(
+                                  padding: EdgeInsets.all(5),
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: Color(0xffDDF2B4),
+                                  ),
+                                  child: Icon(
+                                    Icons.edit,
+                                    color: black,
+                                    size: 12,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        isVerified
-                            ? _buildSettingsItem(
-                              'KYC Verification',
-                              Icons.verified,
-                              onTap: () {
-                                ref
-                                    .read(notificationNotifierProvider.notifier)
-                                    .show(
-                                      NotificationData(
-                                        title: 'Notice!',
-                                        message:
-                                            "Your KYC Verification has been completed successfully.",
-                                        color: Colors.green,
-                                        icon: Icons.warning,
+                        SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  asyncUsername.when(
+                                    data: (username) {
+                                      return SizedBox(
+                                        child: AppText.body(
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          username ?? 'John Doe',
+                                          fontSize: 13.sp,
+                                          color: black,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      );
+                                    },
+                                    loading:
+                                        () => AppText.body(
+                                          "Loading...",
+                                          fontSize: 16.sp,
+                                          color: black,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                    error:
+                                        (err, stack) => AppText.body(
+                                          "Welcome back!",
+                                          fontSize: 16.sp,
+                                          color: black,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                  ),
+                                  SizedBox(width: 4),
+                                  if (isVerified && !isVerificationLoading)
+                                    Icon(
+                                      Icons.verified,
+                                      color: secondary,
+                                      size: 15,
+                                    ),
+                                  if (isVerificationLoading)
+                                    SizedBox(
+                                      height: 15,
+                                      width: 15,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: secondary,
                                       ),
-                                    );
-                              },
-                            )
-                            : _buildSettingsItem(
-                              'KYC Verification',
-                              Icons.chevron_right,
-                              onTap:
-                                  () => ref
-                                      .read(routerProvider)
-                                      .pushNamed(kycScreen),
-                            ),
-                        _buildSettingsItem(
-                          onTap:
-                              () => ref
-                                  .read(routerProvider)
-                                  .pushNamed(updatebankdetails),
-                          'Add Bank Accounts',
-                          Icons.chevron_right,
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  SizedBox(height: 20),
-
-                  _buildSectionTitle('Security'),
-                  SizedBox(height: 10),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: black.withOpacity(0.05),
-                          blurRadius: 20,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
-                    ),
-                    padding: EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                    child: Column(
-                      children: [
-                        _buildSettingsItem(
-                          'Change Transaction PIN',
-                          Icons.chevron_right,
-                          onTap:
-                              () => ref
-                                  .read(routerProvider)
-                                  .pushNamed(changePinScreen),
-                        ),
-                        _buildSettingsItem(
-                          'Change Password',
-                          Icons.chevron_right,
-                          onTap:
-                              () => ref
-                                  .read(routerProvider)
-                                  .pushNamed(changePasswordScreen),
-                        ),
-                        // _buildSettingsItem('2FA Security', Icons.chevron_right),
-                      ],
-                    ),
-                  ),
-
-                  SizedBox(height: 20),
-                  _buildSectionTitle('Preferences'),
-                  SizedBox(height: 8),
-                  Container(
-                    padding: EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: black.withOpacity(0.05),
-                          blurRadius: 20,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      children: [
-                        _buildToggleItem('Biometric Login', biometricLogin, (
-                          value,
-                        ) async {
-                          const storage = FlutterSecureStorage();
-
-                          if (value) {
-                            // User wants to ENABLE biometrics
-                            bool didAuthenticate = await authenticate();
-
-                            if (didAuthenticate) {
-                              // Show dialog to explain we need credentials
-                              if (!mounted) return;
-
-                              // if (shouldContinue == true && mounted) {
-                              if (mounted) {
-                                await storage.write(
-                                  key: 'use_biometrics',
-                                  value: 'true',
-                                );
-
-                                setState(() {
-                                  biometricLogin = true;
-                                });
-                                ref
-                                    .read(notificationNotifierProvider.notifier)
-                                    .show(
-                                      NotificationData(
-                                        title: 'Success enabling biometrics!',
-                                        message:
-                                            "Biometric login enabled. Please login once with your password.",
-                                        color: Colors.green,
-                                        icon: Icons.check,
+                                    ),
+                                ],
+                              ),
+                              SizedBox(height: 4),
+                              RichText(
+                                text: TextSpan(
+                                  text: 'KYC Status: ',
+                                  style: GoogleFonts.inclusiveSans(
+                                    fontSize: 14.sp,
+                                    color: Colors.grey[600],
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  children: [
+                                    TextSpan(
+                                      text:
+                                          isVerificationLoading
+                                              ? 'Checking...'
+                                              : statusText,
+                                      style: TextStyle(
+                                        color:
+                                            isVerificationLoading
+                                                ? Colors.blue
+                                                : statusColor,
+                                        fontWeight: FontWeight.w600,
                                       ),
-                                    );
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    SizedBox(height: 20),
+
+                    _buildSectionTitle('Personal'),
+                    SizedBox(height: 10),
+                    Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: white,
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                          BoxShadow(
+                            color: black.withOpacity(0.05),
+                            blurRadius: 20,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        children: [
+                          _buildSettingsItem(
+                            'Update Personal info',
+                            Icons.chevron_right,
+                            onTap:
+                                () => ref
+                                    .read(routerProvider)
+                                    .pushNamed(updatePersonalInfo),
+                          ),
+                          isVerified
+                              ? _buildSettingsItem(
+                                'KYC Verification',
+                                Icons.verified,
+                                onTap: () {
+                                  ref
+                                      .read(
+                                        notificationNotifierProvider.notifier,
+                                      )
+                                      .show(
+                                        NotificationData(
+                                          title: 'Notice!',
+                                          message:
+                                              "Your KYC Verification has been completed successfully.",
+                                          color: Colors.green,
+                                          icon: Icons.warning,
+                                        ),
+                                      );
+                                },
+                              )
+                              : _buildSettingsItem(
+                                'KYC Verification',
+                                Icons.chevron_right,
+                                onTap:
+                                    () => ref
+                                        .read(routerProvider)
+                                        .pushNamed(kycScreen),
+                              ),
+                          _buildSettingsItem(
+                            onTap:
+                                () => ref
+                                    .read(routerProvider)
+                                    .pushNamed(updatebankdetails),
+                            'Add Bank Accounts',
+                            Icons.chevron_right,
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    SizedBox(height: 20),
+
+                    _buildSectionTitle('Security'),
+                    SizedBox(height: 10),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: white,
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                          BoxShadow(
+                            color: black.withOpacity(0.05),
+                            blurRadius: 20,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 10,
+                      ),
+                      child: Column(
+                        children: [
+                          _buildSettingsItem(
+                            'Change Transaction PIN',
+                            Icons.chevron_right,
+                            onTap:
+                                () => ref
+                                    .read(routerProvider)
+                                    .pushNamed(changePinScreen),
+                          ),
+                          _buildSettingsItem(
+                            'Change Password',
+                            Icons.chevron_right,
+                            onTap:
+                                () => ref
+                                    .read(routerProvider)
+                                    .pushNamed(changePasswordScreen),
+                          ),
+                          // _buildSettingsItem('2FA Security', Icons.chevron_right),
+                        ],
+                      ),
+                    ),
+
+                    SizedBox(height: 20),
+                    _buildSectionTitle('Preferences'),
+                    SizedBox(height: 8),
+                    Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: white,
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                          BoxShadow(
+                            color: black.withOpacity(0.05),
+                            blurRadius: 20,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        children: [
+                          _buildToggleItem('Biometric Login', biometricLogin, (
+                            value,
+                          ) async {
+                            const storage = FlutterSecureStorage();
+
+                            if (value) {
+                              // User wants to ENABLE biometrics
+                              bool didAuthenticate = await authenticate();
+
+                              if (didAuthenticate) {
+                                // Show dialog to explain we need credentials
+                                if (!mounted) return;
+
+                                // if (shouldContinue == true && mounted) {
+                                if (mounted) {
+                                  await storage.write(
+                                    key: 'use_biometrics',
+                                    value: 'true',
+                                  );
+
+                                  setState(() {
+                                    biometricLogin = true;
+                                  });
+                                  ref
+                                      .read(
+                                        notificationNotifierProvider.notifier,
+                                      )
+                                      .show(
+                                        NotificationData(
+                                          title: 'Success enabling biometrics!',
+                                          message:
+                                              "Biometric login enabled. Please login once with your password.",
+                                          color: Colors.green,
+                                          icon: Icons.check,
+                                        ),
+                                      );
+                                } else {
+                                  setState(() {
+                                    biometricLogin = false;
+                                  });
+                                }
                               } else {
+                                // Authentication failed
                                 setState(() {
                                   biometricLogin = false;
                                 });
                               }
                             } else {
-                              // Authentication failed
+                              // User wants to DISABLE biometrics
+                              await storage.delete(key: 'use_biometrics');
+                              // await storage.delete(key: 'useremail');
+                              // await storage.delete(key: 'userpassword');
+
                               setState(() {
                                 biometricLogin = false;
                               });
+                              ref
+                                  .read(notificationNotifierProvider.notifier)
+                                  .show(
+                                    NotificationData(
+                                      title: 'Success disabling biometrics!',
+                                      message: "Biometric login disabled",
+                                      color: Colors.orange,
+                                      icon: Icons.notifications,
+                                    ),
+                                  );
                             }
-                          } else {
-                            // User wants to DISABLE biometrics
-                            await storage.delete(key: 'use_biometrics');
-                            // await storage.delete(key: 'useremail');
-                            // await storage.delete(key: 'userpassword');
+                          }),
+                          //   'Notification Settings',
+                          //   Icons.chevron_right,
+                          // ),
+                        ],
+                      ),
+                    ),
 
-                            setState(() {
-                              biometricLogin = false;
-                            });
-                            ref
-                                .read(notificationNotifierProvider.notifier)
-                                .show(
-                                  NotificationData(
-                                    title: 'Success disabling biometrics!',
-                                    message: "Biometric login disabled",
-                                    color: Colors.orange,
-                                    icon: Icons.notifications,
-                                  ),
-                                );
-                          }
-                        }),
-                        //   'Notification Settings',
-                        //   Icons.chevron_right,
-                        // ),
-                      ],
+                    SizedBox(height: 20),
+                    _buildSectionTitle('More'),
+                    SizedBox(height: 8),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: white,
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                          BoxShadow(
+                            color: black.withOpacity(0.05),
+                            blurRadius: 20,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 10,
+                      ),
+                      child: Column(
+                        children: [
+                          _buildSettingsItem(
+                            'Help & Support',
+                            Icons.chevron_right,
+                            onTap: () {
+                              ref
+                                  .read(routerProvider)
+                                  .pushNamed(helpAndSupportScreen);
+                            },
+                          ),
+                          _buildSettingsItem(
+                            'Deactivate Account',
+                            Icons.chevron_right,
+                            onTap: () {
+                              ref
+                                  .read(routerProvider)
+                                  .pushNamed(accountdeletion);
+                            },
+                          ),
+                          _buildLogoutItem(
+                            "Logout",
+                            () => _showLogoutConfirmationDialog(context),
+                            _isLoggingOut,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-
-                  SizedBox(height: 20),
-                  _buildSectionTitle('More'),
-                  SizedBox(height: 8),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: black.withOpacity(0.05),
-                          blurRadius: 20,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
-                    ),
-                    padding: EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                    child: Column(
-                      children: [
-                        _buildSettingsItem(
-                          'Help & Support',
-                          Icons.chevron_right,
-                          onTap: () {
-                            ref
-                                .read(routerProvider)
-                                .pushNamed(helpAndSupportScreen);
-                          },
-                        ),
-                        _buildSettingsItem(
-                          'Deactivate Account',
-                          Icons.chevron_right,
-                          onTap: () {
-                            ref.read(routerProvider).pushNamed(accountdeletion);
-                          },
-                        ),
-                        _buildLogoutItem(
-                          "Logout",
-                          () => _showLogoutConfirmationDialog(context),
-                          _isLoggingOut,
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: 80),
-                ],
+                    SizedBox(height: 80),
+                  ],
+                ),
               ),
             ),
-          ),
-          const NotificationTab(),
-        ],
+            const NotificationTab(),
+          ],
+        ),
       ),
     );
   }

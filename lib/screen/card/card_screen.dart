@@ -251,56 +251,63 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
       }
     }
 
-    return Scaffold(
-      appBar: AppBar(
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        appBar: AppBar(
+          backgroundColor: scaffoldBackgroundColor,
+          centerTitle: true,
+          scrolledUnderElevation: 0,
+          automaticallyImplyLeading: false,
+          title: AppText.body("Cards", fontSize: 17.sp),
+        ),
         backgroundColor: scaffoldBackgroundColor,
-        centerTitle: true,
-        scrolledUnderElevation: 0,
-        automaticallyImplyLeading: false,
-        title: AppText.body("Cards", fontSize: 17.sp),
-      ),
-      backgroundColor: scaffoldBackgroundColor,
-      body: Stack(
-        children: [
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 24.w),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    CurrencyToggle(
-                      selectedCurrency: selectedCurrency,
-                      onCurrencyChanged: (currency) {
-                        print('cards[currentCardIndex].balance.toString()');
-                        print(cards[currentCardIndex].balance.toString());
-                        setState(() {
-                          selectedCurrency = currency;
-                          _resetCardView(0);
-                        });
-                      },
-                    ),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Colors.black,
-                        borderRadius: BorderRadius.circular(50),
-                      ),
-                      child: GestureDetector(
-                        onTap: () {
-                          ref.read(routerProvider).pushNamed(createcard);
+        body: Stack(
+          children: [
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 24.w),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      CurrencyToggle(
+                        selectedCurrency: selectedCurrency,
+                        onCurrencyChanged: (currency) {
+                          setState(() {
+                            selectedCurrency = currency;
+                            _resetCardView(0);
+                          });
+
+                          // Print after state update when cards list is updated
+                          if (cards.isNotEmpty) {
+                            print('cards[currentCardIndex].balance.toString()');
+                            print(cards[currentCardIndex].balance.toString());
+                          }
                         },
-                        child: const Icon(Icons.add, color: Colors.white),
                       ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 20.h),
-                mainContent,
-              ],
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Colors.black,
+                          borderRadius: BorderRadius.circular(50),
+                        ),
+                        child: GestureDetector(
+                          onTap: () {
+                            ref.read(routerProvider).pushNamed(createcard);
+                          },
+                          child: const Icon(Icons.add, color: Colors.white),
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 20.h),
+                  mainContent,
+                ],
+              ),
             ),
-          ),
-          const NotificationTab(),
-        ],
+            const NotificationTab(),
+          ],
+        ),
       ),
     );
   }

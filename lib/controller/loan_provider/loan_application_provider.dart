@@ -130,11 +130,31 @@ class LoanApplicationNotifier extends StateNotifier<LoanApplicationState> {
 
       return loanResponse;
     } on DioException catch (e) {
-      final errorMsg =
-          e.response?.data?['message'] ??
-          e.response?.data?['error'] ??
-          e.message ??
-          'Loan application failed';
+      String errorMsg = 'Loan application failed';
+
+      final data = e.response?.data;
+
+      if (data is Map<String, dynamic>) {
+        // Extract simple message or error
+        errorMsg = data['message'] ?? data['error'] ?? errorMsg;
+
+        // Extract field-level validation errors
+        if (data['errors'] is Map<String, dynamic>) {
+          final errorsMap = data['errors'] as Map<String, dynamic>;
+
+          final fieldErrors = errorsMap.entries
+              .map((entry) {
+                final field = entry.key;
+                final messages = (entry.value as List).join(', ');
+                return "$field: $messages";
+              })
+              .join("\n");
+
+          errorMsg = "$errorMsg\n$fieldErrors";
+        }
+      } else {
+        errorMsg = e.message ?? errorMsg;
+      }
 
       print('Loan Application Error: $errorMsg');
       print('Error Response: ${e.response?.data}');
@@ -142,18 +162,6 @@ class LoanApplicationNotifier extends StateNotifier<LoanApplicationState> {
       state = state.copyWith(isSubmitting: false, error: errorMsg);
 
       return LoanApplicationResponse(status: 'error', message: errorMsg);
-    } catch (e) {
-      print('Unexpected Loan Application Error: $e');
-
-      state = state.copyWith(
-        isSubmitting: false,
-        error: 'An unexpected error occurred',
-      );
-
-      return LoanApplicationResponse(
-        status: 'error',
-        message: 'An unexpected error occurred during loan application',
-      );
     }
   }
 }

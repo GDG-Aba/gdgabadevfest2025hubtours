@@ -6,8 +6,6 @@ import 'package:maxplug/constants/colors.dart';
 import 'package:maxplug/controller/card_provider/card_creation_provider.dart';
 import 'package:maxplug/controller/notification_provider/notification_notifier.dart';
 import 'package:maxplug/controller/notification_provider/notification_state.dart';
-import 'package:maxplug/router/app_router.dart';
-import 'package:maxplug/router/route_constants.dart';
 import 'package:maxplug/utils/amount_formatter.dart';
 import 'package:maxplug/utils/currency_formatter.dart';
 import 'package:maxplug/utils/notification_tab.dart';
@@ -35,11 +33,6 @@ class _CardCreationScreenState extends ConsumerState<CardCreationScreen> {
   void initState() {
     super.initState();
     _amountController.addListener(() => setState(() {}));
-
-    // Fetch KYC documents when screen loads
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(cardCreationProvider.notifier).fetchKycDocuments();
-    });
   }
 
   double get calculatedTotalAmount {
@@ -56,9 +49,16 @@ class _CardCreationScreenState extends ConsumerState<CardCreationScreen> {
     if (cardState.isCreatingCard) return;
 
     try {
+      List<String> allowedExtensions;
+      if (fileType == 'ID Card') {
+        allowedExtensions = ['jpg', 'jpeg', 'png'];
+      } else {
+        allowedExtensions = ['pdf'];
+      }
+
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
+        allowedExtensions: allowedExtensions,
       );
 
       if (result != null && result.files.single.path != null) {
@@ -82,7 +82,7 @@ class _CardCreationScreenState extends ConsumerState<CardCreationScreen> {
           .show(
             NotificationData(
               title: 'File Error',
-              message: 'Failed to open file picker: $e',
+              message: 'Failed to select file: $e',
               color: Colors.red,
               icon: Icons.error,
             ),
@@ -94,12 +94,13 @@ class _CardCreationScreenState extends ConsumerState<CardCreationScreen> {
     final amountText = _amountController.text.replaceAll(',', '');
     final amount = double.tryParse(amountText);
 
+    // Validate amount
     if (amount == null || amount <= 0) {
       ref
           .read(notificationNotifierProvider.notifier)
           .show(
             NotificationData(
-              title: 'Error!',
+              title: 'Invalid Amount',
               message: "Please enter a valid amount to fund the card.",
               color: Colors.red,
               icon: Icons.error,
@@ -108,69 +109,254 @@ class _CardCreationScreenState extends ConsumerState<CardCreationScreen> {
       return;
     }
 
-    final cardState = ref.read(cardCreationProvider);
-    final hasKycDocs = cardState.kycDocuments?.hasRequiredDocuments ?? false;
-    final hasLocalDocs = _idCardPath.isNotEmpty && _utilityBillPath.isNotEmpty;
-
-    // Check if we have documents from either KYC or local selection
-    if (!hasKycDocs && !hasLocalDocs) {
+    // Validate documents
+    if (_idCardPath.isEmpty || _utilityBillPath.isEmpty) {
       ref
           .read(notificationNotifierProvider.notifier)
           .show(
             NotificationData(
               title: 'Missing Documents',
-              message: "Please complete your KYC or select documents.",
+              message: "Please upload both ID Card and Utility Bill.",
               color: Colors.red,
               icon: Icons.warning_amber,
             ),
           );
-
-      // Redirect to KYC screen after 2 seconds
-      await Future.delayed(Duration(seconds: 2));
-      if (mounted) {
-        ref.read(routerProvider).pushNamed(kycScreen);
-      }
       return;
     }
 
-    // Create the card
-    final response = await ref
-        .read(cardCreationProvider.notifier)
-        .createVirtualCard(
-          cardType: _selectedCardType,
-          amount: amount,
-          localIdCardPath: hasKycDocs ? null : _idCardPath,
-          localUtilityBillPath: hasKycDocs ? null : _utilityBillPath,
-        );
+    // Validate file types
+    final notifier = ref.read(cardCreationProvider.notifier);
 
-    // Show response
-    if (mounted) {
+    if (!notifier.isValidIdCard(_idCardPath)) {
       ref
           .read(notificationNotifierProvider.notifier)
           .show(
             NotificationData(
-              title: response.isSuccess ? 'Success!' : 'Failed!',
-              message: response.message,
-              color: response.isSuccess ? Colors.green : Colors.red,
-              icon: response.isSuccess ? Icons.check : Icons.error,
+              title: 'Invalid ID Card',
+              message: "ID Card must be an image file (JPG, JPEG, or PNG).",
+              color: Colors.red,
+              icon: Icons.error,
             ),
           );
+      return;
+    }
 
+    if (!notifier.isValidUtilityBill(_utilityBillPath)) {
+      ref
+          .read(notificationNotifierProvider.notifier)
+          .show(
+            NotificationData(
+              title: 'Invalid Utility Bill',
+              message: "Utility Bill must be a PDF file.",
+              color: Colors.red,
+              icon: Icons.error,
+            ),
+          );
+      return;
+    }
+
+    // Create the card
+    final response = await notifier.createVirtualCard(
+      cardType: _selectedCardType,
+      amount: amount,
+      idCardPath: _idCardPath,
+      utilityBillPath: _utilityBillPath,
+    );
+
+    // Show response
+    if (mounted) {
       if (response.isSuccess) {
-        // Navigate back after successful creation
-        await Future.delayed(Duration(seconds: 2));
-        if (mounted) {
-          Navigator.pop(context);
-        }
+        // Show success dialog with card details
+        _showSuccessDialog(response);
+      } else {
+        // Show error notification
+        ref
+            .read(notificationNotifierProvider.notifier)
+            .show(
+              NotificationData(
+                title: 'Card Creation Failed',
+                message: response.message,
+                color: Colors.red,
+                icon: Icons.error,
+              ),
+            );
       }
     }
+  }
+
+  void _showSuccessDialog(CardCreationResponse response) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder:
+          (context) => AlertDialog(
+            title: Row(
+              children: [
+                Icon(Icons.check_circle, color: Colors.green, size: 28),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    "Card Created Successfully",
+                    style: TextStyle(
+                      fontSize: 18.sp,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppText.body(
+                    response.message,
+                    fontSize: 14.sp,
+                    color: Colors.grey.shade700,
+                  ),
+
+                  if (response.card != null) ...[
+                    SizedBox(height: 20),
+                    Container(
+                      padding: EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade100,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.grey.shade300),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AppText.body(
+                            "Card Details",
+                            fontSize: 16.sp,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          SizedBox(height: 12),
+
+                          if (response.card!.cardNumber != null)
+                            _buildDetailRow(
+                              "Card Number",
+                              response.card!.cardNumber!,
+                            ),
+
+                          if (response.card!.cardID != null)
+                            _buildDetailRow("Card ID", response.card!.cardID!),
+
+                          if (response.card!.brand != null)
+                            _buildDetailRow("Brand", response.card!.brand!),
+
+                          if (response.card!.expiry != null)
+                            _buildDetailRow("Expiry", response.card!.expiry!),
+
+                          if (response.card!.ccv != null)
+                            _buildDetailRow("CCV", response.card!.ccv!),
+
+                          if (response.card!.currency != null)
+                            _buildDetailRow(
+                              "Currency",
+                              response.card!.currency!,
+                            ),
+
+                          if (response.card!.balance != null)
+                            _buildDetailRow("Balance", response.card!.balance!),
+
+                          if (response.card!.holderName != null)
+                            _buildDetailRow(
+                              "Holder",
+                              response.card!.holderName!,
+                            ),
+
+                          if (response.card!.transId != null)
+                            _buildDetailRow(
+                              "Transaction ID",
+                              response.card!.transId!,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ] else if (response.data != null) ...[
+                    SizedBox(height: 20),
+                    Container(
+                      padding: EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade100,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AppText.body(
+                            "Response Data",
+                            fontSize: 16.sp,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          SizedBox(height: 8),
+                          AppText.body(
+                            response.data.toString(),
+                            fontSize: 12.sp,
+                            color: Colors.grey.shade700,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  Navigator.pop(context); // Go back to previous screen
+                },
+                child: AppText.body(
+                  "OK",
+                  fontSize: 14.sp,
+                  fontWeight: FontWeight.w600,
+                  color: primary,
+                ),
+              ),
+            ],
+          ),
+    );
+  }
+
+  Widget _buildDetailRow(String label, String value) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 2,
+            child: AppText.body(
+              "$label:",
+              fontSize: 13.sp,
+              fontWeight: FontWeight.w500,
+              color: Colors.grey.shade700,
+            ),
+          ),
+          SizedBox(width: 8),
+          Expanded(
+            flex: 3,
+            child: AppText.body(
+              value,
+              fontSize: 13.sp,
+              fontWeight: FontWeight.w600,
+              color: Colors.black87,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final cardState = ref.watch(cardCreationProvider);
     final currentTotal = calculatedTotalAmount;
-    final hasKycDocs = cardState.kycDocuments?.hasRequiredDocuments ?? false;
 
     return Scaffold(
       backgroundColor: scaffoldBackgroundColor,
@@ -183,6 +369,45 @@ class _CardCreationScreenState extends ConsumerState<CardCreationScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 10),
+
+                // Important Notice
+                Container(
+                  padding: EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.blue.shade50,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.blue.shade200),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.info_outline, color: Colors.blue, size: 24),
+                      SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AppText.body(
+                              "Document Requirements",
+                              fontSize: 15.sp,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.blue.shade900,
+                            ),
+                            SizedBox(height: 8),
+                            AppText.body(
+                              "• ID Card: Must be an image file (JPG, JPEG, or PNG)\n"
+                              "• Utility Bill: Must be a PDF file",
+                              fontSize: 13.sp,
+                              color: Colors.blue.shade800,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 30),
 
                 // Card Type Section
                 AppText.body(
@@ -208,146 +433,40 @@ class _CardCreationScreenState extends ConsumerState<CardCreationScreen> {
 
                 const SizedBox(height: 30),
 
-                // Document Status Section
+                // Document Upload Section
                 AppText.body(
-                  'Verification Documents',
+                  'Upload Required Documents',
                   fontSize: 15.sp,
                   fontWeight: FontWeight.bold,
                   color: black,
                 ),
                 const SizedBox(height: 10),
 
-                // Show loading state
-                if (cardState.isLoadingDocuments)
-                  Center(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 20.h),
-                      child: Column(
-                        children: [
-                          CircularProgressIndicator(color: primary),
-                          SizedBox(height: 8.h),
-                          AppText.body(
-                            'Checking your KYC documents...',
-                            fontSize: 12.sp,
-                            color: Colors.grey,
-                          ),
-                        ],
+                _buildDocumentSelector(
+                  label: 'ID Card',
+                  subtitle: 'Image file only (JPG, JPEG, PNG)',
+                  icon: Icons.credit_card,
+                  currentPath: _idCardPath,
+                  onTap:
+                      () => _pickFile(
+                        (path) => setState(() => _idCardPath = path),
+                        'ID Card',
                       ),
-                    ),
-                  ),
+                ),
 
-                // Show KYC documents status
-                if (!cardState.isLoadingDocuments && hasKycDocs)
-                  Container(
-                    padding: EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.green.shade50,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.green),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.check_circle,
-                              color: Colors.green,
-                              size: 20,
-                            ),
-                            SizedBox(width: 8.w),
-                            Expanded(
-                              child: AppText.body(
-                                'Your KYC documents are verified!',
-                                fontSize: 14.sp,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.green.shade800,
-                              ),
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: 12.h),
-                        AppText.body(
-                          '✓ ID Card: On File',
-                          fontSize: 12.sp,
-                          color: Colors.green.shade700,
-                        ),
-                        SizedBox(height: 4.h),
-                        AppText.body(
-                          '✓ Utility Bill: On File',
-                          fontSize: 12.sp,
-                          color: Colors.green.shade700,
-                        ),
-                      ],
-                    ),
-                  ),
+                const SizedBox(height: 15),
 
-                // Show error or manual upload option
-                if (!cardState.isLoadingDocuments && !hasKycDocs) ...[
-                  if (cardState.documentError != null)
-                    Container(
-                      padding: EdgeInsets.all(12),
-                      margin: EdgeInsets.only(bottom: 16.h),
-                      decoration: BoxDecoration(
-                        color: Colors.orange.shade50,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.orange),
+                _buildDocumentSelector(
+                  label: 'Utility Bill',
+                  subtitle: 'PDF file only',
+                  icon: Icons.description,
+                  currentPath: _utilityBillPath,
+                  onTap:
+                      () => _pickFile(
+                        (path) => setState(() => _utilityBillPath = path),
+                        'Utility Bill',
                       ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.info_outline,
-                            color: Colors.orange,
-                            size: 20,
-                          ),
-                          SizedBox(width: 8.w),
-                          Expanded(
-                            child: AppText.body(
-                              'KYC documents not found. Please upload manually or complete KYC.',
-                              fontSize: 12.sp,
-                              color: Colors.orange.shade900,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                  _buildDocumentSelector(
-                    label: 'ID Card (Passport/Driver\'s License)',
-                    currentPath: _idCardPath,
-                    onTap:
-                        () => _pickFile(
-                          (path) => setState(() => _idCardPath = path),
-                          'ID Card',
-                        ),
-                  ),
-                  const SizedBox(height: 15),
-                  _buildDocumentSelector(
-                    label: 'Utility Bill (Address Proof)',
-                    currentPath: _utilityBillPath,
-                    onTap:
-                        () => _pickFile(
-                          (path) => setState(() => _utilityBillPath = path),
-                          'Utility Bill',
-                        ),
-                  ),
-
-                  SizedBox(height: 12.h),
-                  Center(
-                    child: TextButton.icon(
-                      onPressed: () {
-                        ref.read(routerProvider).pushNamed(kycScreen);
-                      },
-                      icon: Icon(Icons.arrow_forward, size: 16),
-                      label: AppText.body(
-                        'Complete KYC Verification',
-                        fontSize: 13.sp,
-                        fontWeight: FontWeight.w600,
-                        color: primary,
-                      ),
-                    ),
-                  ),
-                ],
+                ),
 
                 const SizedBox(height: 30),
 
@@ -487,45 +606,71 @@ class _CardCreationScreenState extends ConsumerState<CardCreationScreen> {
 
   Widget _buildDocumentSelector({
     required String label,
+    required String subtitle,
+    required IconData icon,
     required String currentPath,
     required VoidCallback onTap,
   }) {
     final fileName =
-        currentPath.split('/').isNotEmpty
-            ? currentPath.split('/').last
-            : 'Tap to select $label';
+        currentPath.split('/').isNotEmpty ? currentPath.split('/').last : '';
+    final hasFile = currentPath.isNotEmpty;
 
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: currentPath.isNotEmpty ? Colors.green : Colors.grey,
+            color: hasFile ? Colors.green : Colors.grey.shade400,
+            width: hasFile ? 2 : 1,
           ),
-          color: currentPath.isNotEmpty ? Colors.green.shade50 : Colors.white,
+          color: hasFile ? Colors.green.shade50 : Colors.white,
         ),
         child: Row(
           children: [
-            Icon(
-              currentPath.isNotEmpty
-                  ? Icons.check_circle
-                  : Icons.cloud_upload_outlined,
-              color: currentPath.isNotEmpty ? Colors.green : black,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: AppText.body(
-                currentPath.isNotEmpty
-                    ? 'Selected: $fileName'
-                    : 'Tap to select $label',
-                fontSize: 14.sp,
-                fontWeight:
-                    currentPath.isNotEmpty ? FontWeight.w600 : FontWeight.w500,
-                color: currentPath.isNotEmpty ? Colors.green.shade800 : black,
-                overflow: TextOverflow.ellipsis,
+            Container(
+              padding: EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color:
+                    hasFile
+                        ? Colors.green.withOpacity(0.2)
+                        : Colors.grey.shade200,
+                borderRadius: BorderRadius.circular(10),
               ),
+              child: Icon(
+                hasFile ? Icons.check_circle : icon,
+                color: hasFile ? Colors.green : Colors.grey.shade600,
+                size: 24,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppText.body(
+                    label,
+                    fontSize: 15.sp,
+                    fontWeight: FontWeight.w600,
+                    color: hasFile ? Colors.green.shade900 : black,
+                  ),
+                  const SizedBox(height: 4),
+                  AppText.body(
+                    hasFile ? fileName : subtitle,
+                    fontSize: 12.sp,
+                    color:
+                        hasFile ? Colors.green.shade700 : Colors.grey.shade600,
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 2,
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              hasFile ? Icons.edit : Icons.upload_file,
+              color: hasFile ? Colors.green : Colors.grey.shade600,
+              size: 20,
             ),
           ],
         ),

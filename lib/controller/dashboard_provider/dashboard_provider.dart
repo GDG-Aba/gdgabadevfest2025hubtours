@@ -10,6 +10,7 @@ part 'dashboard_provider.g.dart';
 @Riverpod(keepAlive: true)
 class DashboardNotifier extends _$DashboardNotifier {
   final storage = const FlutterSecureStorage();
+
   @override
   Future<DashboardData> build() async {
     final dio = ref.read(apiServiceProvider);
@@ -19,10 +20,8 @@ class DashboardNotifier extends _$DashboardNotifier {
         'https://maxplug.xyz/app/account/dashboard',
       );
 
-      // Parse the JSON response into your data model
       return DashboardData.fromJson(response.data);
     } on DioException catch (e) {
-      // Re-throw the exception to be handled by the FutureProvider
       throw Exception(
         e.response?.data['message'] ?? 'Failed to load dashboard data',
       );
@@ -33,13 +32,10 @@ class DashboardNotifier extends _$DashboardNotifier {
 }
 
 final apiServiceProvider = Provider((ref) {
-  // final dio = Dio();
   final storage = const FlutterSecureStorage();
   final dio = Dio(
     BaseOptions(
-      connectTimeout: const Duration(
-        seconds: 30,
-      ), // timeout for establishing connection
+      connectTimeout: const Duration(seconds: 30),
       receiveTimeout: const Duration(seconds: 60),
       sendTimeout: const Duration(seconds: 30),
     ),
@@ -48,42 +44,80 @@ final apiServiceProvider = Provider((ref) {
   dio.interceptors.add(
     InterceptorsWrapper(
       onRequest: (options, handler) async {
-        print('INTERCEPTOR CALLED TO ADD TOKEN TO HEADER');
+        print('INTERCEPTOR: Adding auth token to request');
+        print('Request: ${options.method} ${options.path}');
+
         final token = await storage.read(key: 'auth_token');
 
-        if (token != null) {
-          print('token: $token');
+        if (token != null && token.isNotEmpty) {
+          print('Token found: ${token.substring(0, 20)}...');
           options.headers['Authorization'] = 'Bearer $token';
         } else {
-          // Token missing → Redirect immediately
-          ref.read(routerProvider).pushReplacementNamed(loginScreen);
+          print('No auth token found - request will proceed without token');
+          // Don't redirect here - let the server respond with 401 if needed
         }
 
+        // CRITICAL: Always call next() to continue the request
         return handler.next(options);
       },
 
+      onResponse: (response, handler) {
+        print(
+          'Response: ${response.statusCode} from ${response.requestOptions.path}',
+        );
+        // Continue with the response
+        return handler.next(response);
+      },
+
       onError: (DioException e, handler) async {
-        // Detect invalid or expired token
-        if (e.response?.statusCode == 401 || e.response?.statusCode == 403) {
-          print("TOKEN INVALID OR EXPIRED");
+        final statusCode = e.response?.statusCode;
+        final path = e.requestOptions.path;
 
-          // Delete the old token
+        print('❌ ERROR INTERCEPTOR: Status $statusCode on $path');
+        print('❌ Error Type: ${e.type}');
+        print('❌ Error Message: ${e.message}');
+
+        // CRITICAL: Only handle authentication errors (401, 403)
+        // All other errors should pass through to the calling code
+        if (statusCode == 401 || statusCode == 403) {
+          print('🚨 AUTHENTICATION ERROR DETECTED');
+          print('🔓 Clearing invalid/expired token');
+
+          // Delete the invalid token
           await storage.delete(key: 'auth_token');
+          await storage.delete(key: 'access_token');
+          await storage.delete(key: 'refresh_token');
 
-          // If you want to redirect to biometric screen:
-          // ref.read(routerProvider).pushReplacementNamed(faceIdScreen);
+          // Navigate to login screen
+          try {
+            ref.read(routerProvider).pushReplacementNamed(loginScreen);
+            print('🔄 Redirected to login screen');
+          } catch (e) {
+            print('⚠️ Could not redirect to login: $e');
+          }
 
-          // Otherwise redirect to login:
-          ref.read(routerProvider).pushReplacementNamed(loginScreen);
-
-          // You can also stop the failed request here:
-          return;
+          // Reject the request with the error
+          return handler.reject(e);
         }
+        // For validation errors (400, 422), just pass them through
+        else if (statusCode == 400 || statusCode == 422) {
+          print('VALIDATION ERROR - Passing to calling code');
+          print('Validation Details: ${e.response?.data}');
 
-        // If error is not auth-related → continue normally
-        return handler.next(e);
+          // CRITICAL: Pass the error to the calling code
+          // This allows your UI to handle validation errors properly
+          return handler.next(e);
+        }
+        // For all other errors (404, 500, network errors, etc.)
+        else {
+          print('OTHER ERROR ($statusCode) - Passing to calling code');
+
+          // Pass error to calling code
+          return handler.next(e);
+        }
       },
     ),
   );
+
   return dio;
 });

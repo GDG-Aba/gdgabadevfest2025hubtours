@@ -149,9 +149,9 @@ class LoginNotifier extends _$LoginNotifier {
         data: {'email': email, 'password': password},
       );
 
-      // print('USER LOGIN DETAILS');
-      // print('Email: $email');
-      // print('response: $response');
+      print('USER LOGIN DETAILS');
+      print('Email: $email');
+      print('response: $response');
 
       final token = response.data['token'];
       final name = response.data['name'];
@@ -223,9 +223,15 @@ class LoginNotifier extends _$LoginNotifier {
         throw Exception('User not verified in local database.');
       }
     } on DioException catch (e) {
-      print('DioException: ${e.response?.data['message']}');
+      if (e.response?.data['message'] != null) {
+        print('DioException: ${e.response?.data['message']} ');
+        state = LoginError('${e.response?.data['message']}');
+      } else {
+        state = LoginError(
+          'An error occured while trying to log you in, kindly check your connectivity and try again.',
+        );
+      }
 
-      state = LoginError('${e.response?.data['message']}');
       return;
     } catch (e) {
       print('Error: $e');

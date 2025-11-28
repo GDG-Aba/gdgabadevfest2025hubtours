@@ -3,6 +3,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:maxplug/controller/auth_provider/auth_dio_client.dart';
 import 'package:maxplug/controller/auth_provider/loginauthsetup/login_notifier.dart';
 import 'package:maxplug/controller/auth_provider/user_provider.dart';
+import 'package:maxplug/router/app_router.dart';
+import 'package:maxplug/router/route_constants.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'personal_info_provider.g.dart';
 
@@ -67,6 +69,7 @@ class PersonalInfoNotifier extends _$PersonalInfoNotifier {
       }
 
       // Re-throw exception if the network call failed critically
+      ref.read(routerProvider).pushReplacementNamed(loginScreen);
       throw Exception(
         e.response?.data['message'] ??
             'Failed to fetch user data: Network Error',

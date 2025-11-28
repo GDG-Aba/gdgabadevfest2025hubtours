@@ -13,6 +13,9 @@ _$NetworkModelImpl _$$NetworkModelImplFromJson(Map<String, dynamic> json) =>
       status: json['status'] as String,
       airtime: json['airtime'] as String,
       data: json['data'] as String,
+      prefix: json['prefix'] as String,
+      createdAt: json['created_at'] as String,
+      updatedAt: json['updated_at'] as String,
     );
 
 Map<String, dynamic> _$$NetworkModelImplToJson(_$NetworkModelImpl instance) =>
@@ -22,4 +25,7 @@ Map<String, dynamic> _$$NetworkModelImplToJson(_$NetworkModelImpl instance) =>
       'status': instance.status,
       'airtime': instance.airtime,
       'data': instance.data,
+      'prefix': instance.prefix,
+      'created_at': instance.createdAt,
+      'updated_at': instance.updatedAt,
     };

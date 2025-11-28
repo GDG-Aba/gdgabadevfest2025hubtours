@@ -13,7 +13,7 @@ import 'package:maxplug/utils/text.dart';
 import 'package:maxplug/widgets/app_button.dart';
 import 'package:maxplug/widgets/app_text_field.dart';
 import 'package:maxplug/widgets/back_button.dart';
-import 'package:maxplug/widgets/app_animations.dart'; // Import the animation set
+import 'package:maxplug/widgets/app_animations.dart';
 
 class RegisterScreen2 extends ConsumerStatefulWidget {
   const RegisterScreen2({super.key});
@@ -24,7 +24,6 @@ class RegisterScreen2 extends ConsumerStatefulWidget {
 
 class _RegisterScreen2State extends ConsumerState<RegisterScreen2>
     with SingleTickerProviderStateMixin {
-  // 1. Add Ticker Provider
   String? selectedState;
   final TextEditingController pinController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
@@ -33,13 +32,10 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2>
   final TextEditingController referralController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
-  // Animation setup
   late AnimationController _controller;
-  // A local map to store API errors
   Map<String, List<String>> _apiErrors = {};
 
   final List<String> nigerianStates = [
-    // ... (Nigerian states list remains the same)
     "Abia",
     "Adamawa",
     "Akwa Ibom",
@@ -81,24 +77,42 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2>
 
   @override
   void initState() {
-    _controller = AnimationController(
-      duration: const Duration(milliseconds: 1000), // Total animation time
-      vsync: this,
-    )..forward(); // Start animation immediately
-
     super.initState();
-    // Add a listener to reset the pin error when the user starts typing
+    _controller = AnimationController(
+      duration: const Duration(milliseconds: 1000),
+      vsync: this,
+    )..forward();
+
+    // Clear field-specific errors when user types
     pinController.addListener(() {
       if (_apiErrors.containsKey('accesspin')) {
-        setState(() {
-          _apiErrors.remove('accesspin');
-        });
+        setState(() => _apiErrors.remove('accesspin'));
       }
     });
-    // Add similar listeners for other fields if needed
+
+    passwordController.addListener(() {
+      if (_apiErrors.containsKey('password')) {
+        setState(() => _apiErrors.remove('password'));
+      }
+    });
+
+    confirmPasswordController.addListener(() {
+      if (_apiErrors.containsKey('password_confirmation')) {
+        setState(() => _apiErrors.remove('password_confirmation'));
+      }
+    });
   }
 
-  // ... (_showStatePicker method remains the same)
+  @override
+  void dispose() {
+    _controller.dispose();
+    pinController.dispose();
+    passwordController.dispose();
+    confirmPasswordController.dispose();
+    referralController.dispose();
+    super.dispose();
+  }
+
   void _showStatePicker() {
     showModalBottomSheet(
       context: context,
@@ -124,15 +138,11 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2>
               ),
               Padding(
                 padding: EdgeInsets.all(20.w),
-                child: Column(
-                  children: [
-                    AppText.body(
-                      "Select Your State",
-                      fontSize: 20.sp,
-                      fontWeight: FontWeight.bold,
-                      color: black,
-                    ),
-                  ],
+                child: AppText.body(
+                  "Select Your State",
+                  fontSize: 20.sp,
+                  fontWeight: FontWeight.bold,
+                  color: black,
                 ),
               ),
               Expanded(
@@ -179,9 +189,7 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2>
                                   size: 24.sp,
                                 ),
                         onTap: () {
-                          setState(() {
-                            selectedState = state;
-                          });
+                          setState(() => selectedState = state);
                           Navigator.pop(context);
                         },
                       ),
@@ -197,38 +205,24 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2>
   }
 
   @override
-  void dispose() {
-    _controller.dispose();
-    pinController.dispose();
-    passwordController.dispose();
-    confirmPasswordController.dispose();
-    referralController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    // Watch the provider to trigger a rebuild on state change
     final signupState = ref.watch(signupNotifierProvider);
 
-    // ... (ref.listen block remains the same)
     ref.listen<SignupState>(signupNotifierProvider, (previous, current) {
       if (current is SignupSuccess) {
-        // ref.read(routerProvider).pushNamed(otpVerificationScreen);
-
         ref
             .read(notificationNotifierProvider.notifier)
             .show(
               NotificationData(
-                title: 'Success!',
-                message: 'Account created successfully!',
+                title: 'Success! 🎉',
+                message: 'Account created successfully! Welcome to MaxPlug.',
                 color: Colors.green,
                 icon: Icons.check_circle,
               ),
             );
-        ref.read(routerProvider).pushNamed(homeNav);
+
+        // Navigation is handled in the notifier
       } else if (current is SignupError) {
-        // Update the local error map to trigger a rebuild
         setState(() {
           _apiErrors =
               current.validationErrors?.map(
@@ -237,21 +231,26 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2>
               {};
         });
 
-        String notificationMessage = "An error occured:";
+        // Build error message
+        String errorMessage = current.message;
+
         if (_apiErrors.isNotEmpty) {
-          _apiErrors.forEach((key, value) {
-            notificationMessage += " ${value.first}";
+          final errorList = <String>[];
+          _apiErrors.forEach((key, messages) {
+            errorList.addAll(messages);
           });
-        } else {
-          notificationMessage = current.message; // Fallback to generic message
+
+          if (errorList.isNotEmpty) {
+            errorMessage = errorList.join('\n');
+          }
         }
 
         ref
             .read(notificationNotifierProvider.notifier)
             .show(
               NotificationData(
-                title: 'Error!',
-                message: notificationMessage,
+                title: 'Registration Failed',
+                message: errorMessage,
                 color: Colors.red,
                 icon: Icons.error,
               ),
@@ -282,7 +281,6 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2>
                   children: [
                     SizedBox(height: 30.h),
 
-                    // Animation 1: Title
                     AnimationSet.fadeSlideIn(
                       controller: _controller,
                       delayInSeconds: 0.1,
@@ -296,7 +294,6 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2>
                     ),
                     SizedBox(height: 6.h),
 
-                    // Animation 2: Subtitle
                     AnimationSet.fadeSlideIn(
                       controller: _controller,
                       delayInSeconds: 0.2,
@@ -310,7 +307,6 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2>
                     ),
                     SizedBox(height: 16.h),
 
-                    // Animation 3: Step indicator
                     AnimationSet.fadeIn(
                       controller: _controller,
                       delayInSeconds: 0.3,
@@ -339,7 +335,6 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2>
                     ),
                     SizedBox(height: 40.h),
 
-                    // Animation 4: State Selector
                     AnimationSet.slideIn(
                       controller: _controller,
                       delayInSeconds: 0.4,
@@ -388,28 +383,24 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2>
                     ),
                     SizedBox(height: 16.h),
 
-                    // Animation 5: Pin Field
                     AnimationSet.slideIn(
                       controller: _controller,
                       delayInSeconds: 0.5,
                       begin: const Offset(0, 0.1),
                       child: AppTextField1(
                         controller: pinController,
-                        hint: "Pin",
+                        hint: "4-Digit Access PIN",
                         isPassword: true,
-
                         keyboardType: TextInputType.number,
                         validator: (value) {
                           if (value == null || value.isEmpty) {
-                            return 'Pin is required';
+                            return 'PIN is required';
                           }
-
+                          if (value.length != 4) {
+                            return 'PIN must be exactly 4 digits';
+                          }
                           if (_apiErrors.containsKey('accesspin')) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(_apiErrors['accesspin']!.first),
-                              ),
-                            );
+                            return _apiErrors['accesspin']!.first;
                           }
                           return null;
                         },
@@ -417,7 +408,6 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2>
                     ),
                     SizedBox(height: 16.h),
 
-                    // Animation 6: Password Field
                     AnimationSet.slideIn(
                       controller: _controller,
                       delayInSeconds: 0.6,
@@ -434,11 +424,7 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2>
                             return 'Password must be at least 6 characters';
                           }
                           if (_apiErrors.containsKey('password')) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(_apiErrors['password']!.first),
-                              ),
-                            );
+                            return _apiErrors['password']!.first;
                           }
                           return null;
                         },
@@ -446,7 +432,6 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2>
                     ),
                     SizedBox(height: 16.h),
 
-                    // Animation 7: Confirm Password Field
                     AnimationSet.slideIn(
                       controller: _controller,
                       delayInSeconds: 0.7,
@@ -460,13 +445,7 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2>
                             return 'Passwords do not match';
                           }
                           if (_apiErrors.containsKey('password_confirmation')) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  _apiErrors['password_confirmation']!.first,
-                                ),
-                              ),
-                            );
+                            return _apiErrors['password_confirmation']!.first;
                           }
                           return null;
                         },
@@ -474,7 +453,6 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2>
                     ),
                     SizedBox(height: 16.h),
 
-                    // Animation 8: Referral Field
                     AnimationSet.slideIn(
                       controller: _controller,
                       delayInSeconds: 0.8,
@@ -483,14 +461,8 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2>
                         controller: referralController,
                         hint: "Referral Code (Optional)",
                         validator: (value) {
-                          if (_apiErrors.containsKey('referral_code')) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  _apiErrors['referral_code']!.first,
-                                ),
-                              ),
-                            );
+                          if (_apiErrors.containsKey('refer_by')) {
+                            return _apiErrors['refer_by']!.first;
                           }
                           return null;
                         },
@@ -498,7 +470,6 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2>
                     ),
                     SizedBox(height: 30.h),
 
-                    // Animation 9: Create Account Button
                     AnimationSet.fadeSlideIn(
                       controller: _controller,
                       delayInSeconds: 0.9,
@@ -508,26 +479,31 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2>
                         child: AppButton.primary(
                           title:
                               signupState is SignupLoading
-                                  ? "Loading..."
+                                  ? "Creating Account..."
                                   : "Create account",
                           onTap:
-                              // Only disable button when loading
                               signupState is SignupLoading
                                   ? null
                                   : () {
                                     if (_formKey.currentState!.validate()) {
                                       if (selectedState == null) {
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                              'Please select your state',
-                                            ),
-                                          ),
-                                        );
+                                        ref
+                                            .read(
+                                              notificationNotifierProvider
+                                                  .notifier,
+                                            )
+                                            .show(
+                                              NotificationData(
+                                                title: 'Missing Information',
+                                                message:
+                                                    'Please select your state',
+                                                color: Colors.orange,
+                                                icon: Icons.warning,
+                                              ),
+                                            );
                                         return;
                                       }
+
                                       ref
                                           .read(signupNotifierProvider.notifier)
                                           .submitSignup(
@@ -537,7 +513,9 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2>
                                             confirmPassword:
                                                 confirmPasswordController.text,
                                             referralCode:
-                                                referralController.text,
+                                                referralController.text.isEmpty
+                                                    ? null
+                                                    : referralController.text,
                                           );
                                     }
                                   },
@@ -546,7 +524,6 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2>
                     ),
                     SizedBox(height: 24.h),
 
-                    // Animation 10: Login link
                     AnimationSet.fadeIn(
                       controller: _controller,
                       delayInSeconds: 1.0,
@@ -570,6 +547,8 @@ class _RegisterScreen2State extends ConsumerState<RegisterScreen2>
                         ],
                       ),
                     ),
+
+                    SizedBox(height: 30.h),
                   ],
                 ),
               ),

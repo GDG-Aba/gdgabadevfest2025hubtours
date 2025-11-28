@@ -75,7 +75,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     }
 
     // Biometric is enabled and available, navigate to auth scanner
-    // ref.read(routerProvider).goNamed(authScannerScreen);
+    ref.read(routerProvider).goNamed(homeNav);
   }
 
   Future<bool> _checkBiometricAvailability() async {

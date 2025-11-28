@@ -277,32 +277,31 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: primary.withOpacity(0.3)),
                         ),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: primary.withOpacity(0.2),
-                                borderRadius: BorderRadius.circular(10),
+                        child: GestureDetector(
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const ViewSavingsScreen(),
                               ),
-                              child: Icon(
-                                Icons.savings_outlined,
-                                color: primary,
-                                size: 28,
+                            );
+                          },
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: primary.withOpacity(0.2),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Icon(
+                                  Icons.savings_outlined,
+                                  color: primary,
+                                  size: 28,
+                                ),
                               ),
-                            ),
-                            SizedBox(width: 16),
-                            GestureDetector(
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder:
-                                        (context) => const ViewSavingsScreen(),
-                                  ),
-                                );
-                              },
-                              child: Expanded(
+                              SizedBox(width: 16),
+                              Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -320,24 +319,25 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
                                   ],
                                 ),
                               ),
-                            ),
-                            IconButton(
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder:
-                                        (context) => const ViewSavingsScreen(),
-                                  ),
-                                );
-                              },
-                              icon: Icon(
-                                Icons.arrow_forward_ios,
-                                color: primary,
-                                size: 20,
+                              IconButton(
+                                onPressed: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder:
+                                          (context) =>
+                                              const ViewSavingsScreen(),
+                                    ),
+                                  );
+                                },
+                                icon: Icon(
+                                  Icons.arrow_forward_ios,
+                                  color: primary,
+                                  size: 20,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
 

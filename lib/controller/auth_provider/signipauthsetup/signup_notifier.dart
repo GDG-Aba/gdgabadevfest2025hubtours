@@ -19,24 +19,23 @@ Future<void> saveUserToFirestore({
   required String uid,
   required String email,
   required String name,
-  // required String fcmToken,
 }) async {
-  print('saveUserToFirestore called');
-  print(uid);
-  print(email);
-  print(name);
+  print('=== SAVING USER TO FIRESTORE ===');
+  print('UID: $uid');
+  print('Email: $email');
+  print('Name: $name');
+
   try {
     await FirebaseFirestore.instance.collection('users').doc(uid).set({
       'uid': uid,
       'email': email,
       'name': name,
-      // 'fcmToken': fcmToken,
       'createdAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
-    print('saveUserToFirestore RAN SUCCESSFULLY');
+
+    print('✅ User saved to Firestore successfully');
   } catch (e) {
-    print('!!! FIRESTORE SAVE ERROR: $e');
-    // Re-throw the error so it can be caught in the login function
+    print('❌ FIRESTORE SAVE ERROR: $e');
     rethrow;
   }
 }
@@ -49,13 +48,14 @@ class SignupNotifier extends _$SignupNotifier {
   }
 
   final storage = const FlutterSecureStorage();
+
   // Temporary storage for data from the first registration page
   String _firstName = '';
   String _lastName = '';
   String _phoneNumber = '';
   String _email = '';
 
-  // New method to set the data from the first page
+  // Set data from first page
   void setFirstPageData({
     required String firstName,
     required String lastName,
@@ -68,176 +68,351 @@ class SignupNotifier extends _$SignupNotifier {
     _email = email;
   }
 
-  // Final submission method that takes data from the second page
+  // Final submission method
   Future<void> submitSignup({
     required String selectedState,
     required String pin,
     required String password,
     required String confirmPassword,
-    String? referralCode, // Optional parameter
+    String? referralCode,
   }) async {
     state = SignupLoading();
 
-    // Input validation can be done here as a sanity check
+    // Validate passwords match
     if (password != confirmPassword) {
       state = SignupError('Passwords do not match.');
       return;
     }
 
-    try {
-      // Create the full data object to send to the API
-      final Map<String, dynamic> signupData = {
-        'name': '$_firstName $_lastName',
-        'phone': _phoneNumber,
-        'email': _email,
-        // 'state': selectedState,
-        'accesspin': pin,
-        'password': password,
-        "password_confirmation": confirmPassword,
-        'refer_by': referralCode,
-      };
-
-      print(signupData);
-
-      if (pin.length != 4) {
-        throw DioException(
-          requestOptions: RequestOptions(),
-          response: Response(
-            requestOptions: RequestOptions(),
-            data: {
-              'message': 'Validation error',
-              'errors': {
-                'accesspin': ['The accesspin must be 4 digits.'],
-                // You can add other fields here
-              },
-            },
-            statusCode: 422,
-          ),
-        );
-      }
-
-      // Simulate API call with Dio
-      final dio = Dio(
-        BaseOptions(
-          connectTimeout: const Duration(seconds: 60),
-          receiveTimeout: const Duration(seconds: 60),
-          sendTimeout: const Duration(seconds: 60),
-        ),
+    // Validate pin length
+    if (pin.length != 4) {
+      state = SignupError(
+        'Invalid PIN',
+        validationErrors: {
+          'accesspin': ['The access pin must be 4 digits.'],
+        },
       );
+      return;
+    }
 
-      // Check local backend
-      final checklocaldb = await dio.post(
+    final dio = Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 60),
+        receiveTimeout: const Duration(seconds: 60),
+        sendTimeout: const Duration(seconds: 60),
+      ),
+    );
+
+    User? firebaseUser;
+    bool localDbSuccess = false;
+    bool maxplugApiSuccess = false;
+
+    try {
+      final fullName = '$_firstName $_lastName';
+
+      print('\n=== STARTING SIGNUP PROCESS ===');
+      print('Name: $fullName');
+      print('Email: $_email');
+      print('Phone: $_phoneNumber');
+      print('State: $selectedState');
+      print('================================\n');
+
+      // STEP 1: Register on Local Database (Sharp Shopper)
+      print('📡 STEP 1: Registering on local database...');
+
+      final localDbResponse = await dio.post(
         'https://maxplug.sharpshopper.ng/userlogincheck',
         data: {
           'email': _email,
           'password': password,
-          'fullname': '$_firstName $_lastName',
+          'fullname': fullName,
           'phone': _phoneNumber,
         },
       );
 
-      if (checklocaldb.statusCode == 200 ||
-          checklocaldb.data['status'] == 200) {
-        // // save fcm token to backend
-        print('checklocaldb');
-        print(checklocaldb);
-        print('checklocaldb.data');
-        print(checklocaldb.data);
-        print("checklocaldb.data['data']['token']['access']");
-        print(checklocaldb.data['data']['token']['access']);
+      print('Local DB Response Status: ${localDbResponse.statusCode}');
+      print('Local DB Response Response: ${localDbResponse.data}');
+      print('Local DB Response Data: ${localDbResponse.data['data']}');
 
-        // ✅ Save locally
-        final localData = checklocaldb.data['data'];
-        // print('localData');
-        // print(localData);
-        try {
-          await storage.write(
-            key: 'access_token',
-            value: localData['token']['access'],
-          );
-          await storage.write(
-            key: 'refresh_token',
-            value: localData['token']['refresh'],
-          );
-          await storage.write(key: 'useremail', value: localData['email']);
-          await storage.write(key: 'username', value: localData['name']);
-          await storage.write(
-            key: 'maxplugbankaccountname',
-            value: localData['name'],
-          );
-        } catch (e) {
-          print('Error occured: $e');
-          return;
+      // Check if local DB registration was successful
+      if (localDbResponse.statusCode == 200 ||
+          (localDbResponse.data['status'] == 200 ||
+              localDbResponse.data['status'] == '200')) {
+        print('✅ Local DB registration successful');
+        localDbSuccess = true;
+
+        // Extract tokens from response - FIXED: Token is at top level
+        final responseData = localDbResponse.data;
+
+        // Token is at the ROOT level of the response
+        final userData = responseData;
+        final tokenData = userData?['token'];
+
+        print('📦 Token Data: $tokenData');
+        print('📦 User Data: $userData');
+
+        if (tokenData == null) {
+          throw Exception('Missing token in local DB response');
         }
 
-        // FIRST BACKEND
-        final response = await dio.post(
+        // Save tokens to secure storage
+        await storage.write(
+          key: 'access_token',
+          value: tokenData['access']?.toString() ?? '',
+        );
+        await storage.write(
+          key: 'refresh_token',
+          value: tokenData['refresh']?.toString() ?? '',
+        );
+        await storage.write(
+          key: 'useremail',
+          value: userData['email']?.toString() ?? _email,
+        );
+        await storage.write(
+          key: 'username',
+          value: userData['name']?.toString() ?? fullName,
+        );
+        await storage.write(
+          key: 'maxplugbankaccountname',
+          value: userData['name']?.toString() ?? fullName,
+        );
+
+        // Save firebase custom token if available
+        if (userData['firebase_custom_token'] != null) {
+          await storage.write(
+            key: 'firebase_custom_token',
+            value: userData['firebase_custom_token'].toString(),
+          );
+          print('✅ Firebase custom token saved');
+        }
+
+        print('✅ Tokens saved to secure storage');
+
+        // STEP 2: Register on MaxPlug API
+        print('\n📡 STEP 2: Registering on MaxPlug API...');
+
+        final maxplugData = {
+          'name': fullName,
+          'phone': _phoneNumber,
+          'email': _email,
+          'accesspin': pin,
+          'password': password,
+          'password_confirmation': confirmPassword,
+          'refer_by': referralCode ?? '',
+        };
+
+        print('MaxPlug Request Data: $maxplugData');
+
+        final maxplugResponse = await dio.post(
           'https://maxplug.xyz/app/auth/register',
-          data: signupData,
+          data: maxplugData,
         );
-        print('response');
-        print(response);
-        final token = response.data['token'];
-        await storage.write(key: 'auth_token', value: token);
 
-        if (token == null || token is! String || token.isEmpty) {
-          throw Exception('Authentication token missing or invalid.');
+        print('MaxPlug Response Status: ${maxplugResponse.statusCode}');
+        print('MaxPlug Response Data: ${maxplugResponse.data}');
+
+        // Extract and save auth token
+        final authToken = maxplugResponse.data['token'];
+
+        if (authToken == null || authToken.toString().isEmpty) {
+          throw Exception('MaxPlug API did not return a valid token');
         }
 
-        UserCredential userCredential = await FirebaseAuth.instance
-            .createUserWithEmailAndPassword(email: _email, password: password);
-        print('userCredential');
+        await storage.write(key: 'auth_token', value: authToken.toString());
+        print('✅ MaxPlug registration successful, token saved');
+        maxplugApiSuccess = true;
 
-        User firebaseUser = userCredential.user!;
-        print('firebaseUser');
-        print(firebaseUser);
+        // STEP 3: Register on Firebase
+        print('\n📡 STEP 3: Creating Firebase account...');
 
-        // ✅ Save user to Firestore
-        await saveUserToFirestore(
-          uid: firebaseUser.uid,
-          email: _email,
-          name: '$_firstName $_lastName',
-          // fcmToken: fcmToken ?? "",
-        );
+        try {
+          UserCredential userCredential = await FirebaseAuth.instance
+              .createUserWithEmailAndPassword(
+                email: _email,
+                password: password,
+              );
 
-        //  success response
-        await Future.delayed(const Duration(seconds: 2));
+          firebaseUser = userCredential.user;
+
+          if (firebaseUser == null) {
+            throw Exception('Firebase user creation failed');
+          }
+
+          print('✅ Firebase account created: ${firebaseUser.uid}');
+
+          // STEP 4: Save user to Firestore
+          print('\n📡 STEP 4: Saving user to Firestore...');
+
+          await saveUserToFirestore(
+            uid: firebaseUser.uid,
+            email: _email,
+            name: fullName,
+          );
+
+          print('✅ User saved to Firestore');
+        } on FirebaseAuthException catch (e) {
+          print('❌ Firebase Auth Error: ${e.code} - ${e.message}');
+
+          // If Firebase account already exists, try to sign in
+          if (e.code == 'email-already-in-use') {
+            print('🔄 Email already exists, attempting sign in...');
+
+            try {
+              UserCredential signInCredential = await FirebaseAuth.instance
+                  .signInWithEmailAndPassword(
+                    email: _email,
+                    password: password,
+                  );
+
+              firebaseUser = signInCredential.user;
+              print('✅ Signed in to existing Firebase account');
+
+              if (firebaseUser != null) {
+                await saveUserToFirestore(
+                  uid: firebaseUser.uid,
+                  email: _email,
+                  name: fullName,
+                );
+              }
+            } catch (signInError) {
+              print('❌ Firebase sign in failed: $signInError');
+              throw Exception(
+                'Firebase: Email already in use with different password',
+              );
+            }
+          } else {
+            throw Exception('Firebase error: ${e.message}');
+          }
+        }
+
+        // ALL STEPS SUCCESSFUL
+        print('\n✅✅✅ ALL REGISTRATION STEPS COMPLETED SUCCESSFULLY ✅✅✅\n');
+
+        // Small delay for better UX
+        await Future.delayed(const Duration(milliseconds: 500));
 
         state = SignupSuccess();
-        print('SignupSuccess CALLED');
 
-        // ✅ INVALIDATE ALL PROVIDERS TO REFRESH DATA
+        // Invalidate all providers to refresh data
         ref.invalidate(usernameProvider);
         ref.invalidate(personalInfoNotifierProvider);
         ref.invalidate(verificationStatusNotifierProvider);
         ref.invalidate(dashboardNotifierProvider);
         ref.invalidate(kycStatusNotifierProvider);
+
+        // Navigate to home
         ref.read(routerProvider).pushReplacementNamed(homeNav);
       } else {
-        throw Exception('User not verified in local database.');
+        // Local DB registration failed
+        final errorMsg =
+            localDbResponse.data['message'] ??
+            'Local database registration failed';
+        throw Exception(errorMsg);
       }
-
-      // save user name in storage
     } on DioException catch (e) {
-      String errorMessage = 'An unknown error occurred';
-      Map<String, dynamic>? validationErrors;
-      print(e.response?.data);
+      print('\n❌ DIO EXCEPTION OCCURRED ❌');
+      print('Response Status: ${e.response?.statusCode}');
+      print('Response Data: ${e.response?.data}');
+      print('Error Message: ${e.message}');
 
-      // Check if the response has the 'errors' key for field-specific errors
+      await _handleRollback(
+        firebaseUser: firebaseUser,
+        localDbSuccess: localDbSuccess,
+        maxplugApiSuccess: maxplugApiSuccess,
+      );
+
+      String errorMessage = 'Registration failed';
+      Map<String, dynamic>? validationErrors;
+
       if (e.response?.data != null && e.response!.data is Map) {
-        final responseData = e.response!.data as Map;
+        final responseData = e.response!.data as Map<String, dynamic>;
+
         if (responseData.containsKey('errors')) {
-          validationErrors = responseData['errors'] as Map<String, dynamic>;
+          validationErrors = responseData['errors'] as Map<String, dynamic>?;
           errorMessage = responseData['message'] as String? ?? errorMessage;
-        } else {
-          errorMessage = responseData['message'] as String? ?? errorMessage;
+        } else if (responseData.containsKey('message')) {
+          errorMessage = responseData['message'] as String;
         }
+      } else if (e.message != null) {
+        errorMessage = e.message!;
       }
 
       state = SignupError(errorMessage, validationErrors: validationErrors);
+    } on FirebaseAuthException catch (e) {
+      print('\n❌ FIREBASE AUTH EXCEPTION ❌');
+      print('Error Code: ${e.code}');
+      print('Error Message: ${e.message}');
+
+      await _handleRollback(
+        firebaseUser: firebaseUser,
+        localDbSuccess: localDbSuccess,
+        maxplugApiSuccess: maxplugApiSuccess,
+      );
+
+      String errorMessage = 'Firebase authentication failed';
+
+      switch (e.code) {
+        case 'email-already-in-use':
+          errorMessage = 'This email is already registered';
+          break;
+        case 'weak-password':
+          errorMessage = 'Password is too weak';
+          break;
+        case 'invalid-email':
+          errorMessage = 'Invalid email address';
+          break;
+        default:
+          errorMessage = e.message ?? errorMessage;
+      }
+
+      state = SignupError(errorMessage);
     } catch (e) {
-      // Handle any other errors
-      state = SignupError('Sign-up failed. Please try again.');
+      print('\n❌ GENERAL EXCEPTION ❌');
+      print('Error: $e');
+
+      await _handleRollback(
+        firebaseUser: firebaseUser,
+        localDbSuccess: localDbSuccess,
+        maxplugApiSuccess: maxplugApiSuccess,
+      );
+
+      state = SignupError(e.toString().replaceAll('Exception: ', ''));
+    }
+  }
+
+  // Rollback handler for failed registrations
+  Future<void> _handleRollback({
+    User? firebaseUser,
+    required bool localDbSuccess,
+    required bool maxplugApiSuccess,
+  }) async {
+    print('\n🔄 STARTING ROLLBACK PROCESS...');
+
+    try {
+      // Delete Firebase user if created
+      if (firebaseUser != null) {
+        print('Rolling back Firebase account...');
+        await firebaseUser.delete();
+        print('✅ Firebase account deleted');
+      }
+
+      // Clear stored tokens
+      if (localDbSuccess || maxplugApiSuccess) {
+        print('Clearing stored tokens...');
+        await storage.delete(key: 'access_token');
+        await storage.delete(key: 'refresh_token');
+        await storage.delete(key: 'auth_token');
+        await storage.delete(key: 'useremail');
+        await storage.delete(key: 'username');
+        await storage.delete(key: 'maxplugbankaccountname');
+        await storage.delete(key: 'firebase_custom_token');
+        print('✅ Tokens cleared');
+      }
+
+      print('✅ Rollback completed\n');
+    } catch (e) {
+      print('⚠️  Rollback warning: $e');
+      // Don't throw here, just log the issue
     }
   }
 }

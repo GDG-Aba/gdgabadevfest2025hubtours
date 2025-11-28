@@ -26,6 +26,11 @@ mixin _$NetworkModel {
   String get status => throw _privateConstructorUsedError;
   String get airtime => throw _privateConstructorUsedError;
   String get data => throw _privateConstructorUsedError;
+  String get prefix => throw _privateConstructorUsedError;
+  @JsonKey(name: 'created_at')
+  String get createdAt => throw _privateConstructorUsedError;
+  @JsonKey(name: 'updated_at')
+  String get updatedAt => throw _privateConstructorUsedError;
 
   /// Serializes this NetworkModel to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -50,6 +55,9 @@ abstract class $NetworkModelCopyWith<$Res> {
     String status,
     String airtime,
     String data,
+    String prefix,
+    @JsonKey(name: 'created_at') String createdAt,
+    @JsonKey(name: 'updated_at') String updatedAt,
   });
 }
 
@@ -73,6 +81,9 @@ class _$NetworkModelCopyWithImpl<$Res, $Val extends NetworkModel>
     Object? status = null,
     Object? airtime = null,
     Object? data = null,
+    Object? prefix = null,
+    Object? createdAt = null,
+    Object? updatedAt = null,
   }) {
     return _then(
       _value.copyWith(
@@ -101,6 +112,21 @@ class _$NetworkModelCopyWithImpl<$Res, $Val extends NetworkModel>
                     ? _value.data
                     : data // ignore: cast_nullable_to_non_nullable
                         as String,
+            prefix:
+                null == prefix
+                    ? _value.prefix
+                    : prefix // ignore: cast_nullable_to_non_nullable
+                        as String,
+            createdAt:
+                null == createdAt
+                    ? _value.createdAt
+                    : createdAt // ignore: cast_nullable_to_non_nullable
+                        as String,
+            updatedAt:
+                null == updatedAt
+                    ? _value.updatedAt
+                    : updatedAt // ignore: cast_nullable_to_non_nullable
+                        as String,
           )
           as $Val,
     );
@@ -122,6 +148,9 @@ abstract class _$$NetworkModelImplCopyWith<$Res>
     String status,
     String airtime,
     String data,
+    String prefix,
+    @JsonKey(name: 'created_at') String createdAt,
+    @JsonKey(name: 'updated_at') String updatedAt,
   });
 }
 
@@ -144,6 +173,9 @@ class __$$NetworkModelImplCopyWithImpl<$Res>
     Object? status = null,
     Object? airtime = null,
     Object? data = null,
+    Object? prefix = null,
+    Object? createdAt = null,
+    Object? updatedAt = null,
   }) {
     return _then(
       _$NetworkModelImpl(
@@ -172,6 +204,21 @@ class __$$NetworkModelImplCopyWithImpl<$Res>
                 ? _value.data
                 : data // ignore: cast_nullable_to_non_nullable
                     as String,
+        prefix:
+            null == prefix
+                ? _value.prefix
+                : prefix // ignore: cast_nullable_to_non_nullable
+                    as String,
+        createdAt:
+            null == createdAt
+                ? _value.createdAt
+                : createdAt // ignore: cast_nullable_to_non_nullable
+                    as String,
+        updatedAt:
+            null == updatedAt
+                ? _value.updatedAt
+                : updatedAt // ignore: cast_nullable_to_non_nullable
+                    as String,
       ),
     );
   }
@@ -186,6 +233,9 @@ class _$NetworkModelImpl implements _NetworkModel {
     required this.status,
     required this.airtime,
     required this.data,
+    required this.prefix,
+    @JsonKey(name: 'created_at') required this.createdAt,
+    @JsonKey(name: 'updated_at') required this.updatedAt,
   });
 
   factory _$NetworkModelImpl.fromJson(Map<String, dynamic> json) =>
@@ -201,10 +251,18 @@ class _$NetworkModelImpl implements _NetworkModel {
   final String airtime;
   @override
   final String data;
+  @override
+  final String prefix;
+  @override
+  @JsonKey(name: 'created_at')
+  final String createdAt;
+  @override
+  @JsonKey(name: 'updated_at')
+  final String updatedAt;
 
   @override
   String toString() {
-    return 'NetworkModel(id: $id, network: $network, status: $status, airtime: $airtime, data: $data)';
+    return 'NetworkModel(id: $id, network: $network, status: $status, airtime: $airtime, data: $data, prefix: $prefix, createdAt: $createdAt, updatedAt: $updatedAt)';
   }
 
   @override
@@ -216,13 +274,27 @@ class _$NetworkModelImpl implements _NetworkModel {
             (identical(other.network, network) || other.network == network) &&
             (identical(other.status, status) || other.status == status) &&
             (identical(other.airtime, airtime) || other.airtime == airtime) &&
-            (identical(other.data, data) || other.data == data));
+            (identical(other.data, data) || other.data == data) &&
+            (identical(other.prefix, prefix) || other.prefix == prefix) &&
+            (identical(other.createdAt, createdAt) ||
+                other.createdAt == createdAt) &&
+            (identical(other.updatedAt, updatedAt) ||
+                other.updatedAt == updatedAt));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
-  int get hashCode =>
-      Object.hash(runtimeType, id, network, status, airtime, data);
+  int get hashCode => Object.hash(
+    runtimeType,
+    id,
+    network,
+    status,
+    airtime,
+    data,
+    prefix,
+    createdAt,
+    updatedAt,
+  );
 
   /// Create a copy of NetworkModel
   /// with the given fields replaced by the non-null parameter values.
@@ -245,6 +317,9 @@ abstract class _NetworkModel implements NetworkModel {
     required final String status,
     required final String airtime,
     required final String data,
+    required final String prefix,
+    @JsonKey(name: 'created_at') required final String createdAt,
+    @JsonKey(name: 'updated_at') required final String updatedAt,
   }) = _$NetworkModelImpl;
 
   factory _NetworkModel.fromJson(Map<String, dynamic> json) =
@@ -260,6 +335,14 @@ abstract class _NetworkModel implements NetworkModel {
   String get airtime;
   @override
   String get data;
+  @override
+  String get prefix;
+  @override
+  @JsonKey(name: 'created_at')
+  String get createdAt;
+  @override
+  @JsonKey(name: 'updated_at')
+  String get updatedAt;
 
   /// Create a copy of NetworkModel
   /// with the given fields replaced by the non-null parameter values.

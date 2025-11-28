@@ -7,7 +7,6 @@ import 'package:maxplug/constants/constants.dart';
 import 'package:maxplug/controller/cable_provider/cable_provider.dart';
 import 'package:maxplug/controller/notification_provider/notification_notifier.dart';
 import 'package:maxplug/controller/notification_provider/notification_state.dart';
-import 'package:maxplug/screen/services/widget/cable_selection_sheet.dart';
 import 'package:maxplug/utils/notification_tab.dart';
 import 'package:maxplug/utils/text.dart';
 import 'package:maxplug/widgets/app_button.dart';
@@ -22,46 +21,324 @@ class BuyCableTvScreen extends ConsumerStatefulWidget {
 }
 
 class _BuyCableTvScreenState extends ConsumerState<BuyCableTvScreen> {
-  CableTvProvider? selectedProvider;
-  CableTvPackage? selectedPackage;
-  final TextEditingController iucController = TextEditingController();
+  CableProvider? selectedProvider;
+  CablePlan? selectedPlan;
+  CustomerVerification? verifiedCustomer;
+  List<CableProvider> providers = [];
+  List<CablePlan> plans = [];
+
+  final TextEditingController cardNumberController = TextEditingController();
+
+  bool isLoadingProviders = true;
+  bool isLoadingPlans = false;
+  bool isVerifying = false;
+  bool isProcessing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchProviders();
+  }
+
+  @override
+  void dispose() {
+    cardNumberController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _fetchProviders() async {
+    setState(() => isLoadingProviders = true);
+
+    try {
+      final cableTvNotifier = ref.read(cableTvNotifierProvider.notifier);
+      final fetchedProviders = await cableTvNotifier.fetchCableProviders();
+
+      if (mounted) {
+        setState(() {
+          providers = fetchedProviders;
+          isLoadingProviders = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => isLoadingProviders = false);
+
+        ref
+            .read(notificationNotifierProvider.notifier)
+            .show(
+              NotificationData(
+                title: 'Error!',
+                message: e.toString().replaceAll('Exception: ', ''),
+                color: Colors.red,
+                icon: Icons.error,
+              ),
+            );
+      }
+    }
+  }
+
+  Future<void> _fetchPlans(String providerName) async {
+    setState(() {
+      isLoadingPlans = true;
+      plans = [];
+      selectedPlan = null;
+    });
+
+    try {
+      final cableTvNotifier = ref.read(cableTvNotifierProvider.notifier);
+      final fetchedPlans = await cableTvNotifier.fetchCablePlans(providerName);
+
+      if (mounted) {
+        setState(() {
+          plans = fetchedPlans;
+          isLoadingPlans = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => isLoadingPlans = false);
+
+        ref
+            .read(notificationNotifierProvider.notifier)
+            .show(
+              NotificationData(
+                title: 'Error!',
+                message: e.toString().replaceAll('Exception: ', ''),
+                color: Colors.red,
+                icon: Icons.error,
+              ),
+            );
+      }
+    }
+  }
 
   void _showProviderSelection() async {
-    final result = await CableTvProviderSelection.show(
+    final result = await showModalBottomSheet<CableProvider>(
       context: context,
-      selectedProvider: selectedProvider,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => _buildProviderSheet(),
     );
 
     if (result != null) {
       setState(() {
         selectedProvider = result;
-        selectedPackage = null;
+        selectedPlan = null;
+        verifiedCustomer = null;
       });
+
+      // Fetch plans for selected provider
+      _fetchPlans(result.name);
     }
   }
 
-  void _selectPackage(CableTvPackage package) {
-    setState(() {
-      selectedPackage = package;
-    });
+  Widget _buildProviderSheet() {
+    return DraggableScrollableSheet(
+      initialChildSize: 0.6,
+      minChildSize: 0.4,
+      maxChildSize: 0.9,
+      builder:
+          (context, scrollController) => Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.only(
+                topLeft: Radius.circular(24),
+                topRight: Radius.circular(24),
+              ),
+            ),
+            child: Column(
+              children: [
+                Container(
+                  margin: EdgeInsets.symmetric(vertical: 12),
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      AppText.body(
+                        "Select Cable TV Provider",
+                        fontSize: 18.sp,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      GestureDetector(
+                        onTap: () => Navigator.pop(context),
+                        child: Container(
+                          padding: EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade100,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Icon(Icons.close, size: 18),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Divider(),
+                Expanded(
+                  child:
+                      isLoadingProviders
+                          ? Center(child: CircularProgressIndicator())
+                          : providers.isEmpty
+                          ? Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.error_outline,
+                                  size: 48,
+                                  color: Colors.grey,
+                                ),
+                                SizedBox(height: 16),
+                                AppText.body(
+                                  "No providers available",
+                                  fontSize: 16.sp,
+                                  color: Colors.grey,
+                                ),
+                              ],
+                            ),
+                          )
+                          : ListView.separated(
+                            controller: scrollController,
+                            padding: EdgeInsets.all(20),
+                            itemCount: providers.length,
+                            separatorBuilder:
+                                (context, index) => SizedBox(height: 12),
+                            itemBuilder: (context, index) {
+                              final provider = providers[index];
+                              final isSelected =
+                                  selectedProvider?.id == provider.id;
+
+                              return GestureDetector(
+                                onTap: () => Navigator.pop(context, provider),
+                                child: Container(
+                                  padding: EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        isSelected
+                                            ? secondary.withOpacity(0.1)
+                                            : Colors.white,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color:
+                                          isSelected
+                                              ? secondary
+                                              : Colors.grey.shade300,
+                                      width: isSelected ? 2 : 1,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 50,
+                                        height: 50,
+                                        decoration: BoxDecoration(
+                                          color: secondary.withOpacity(0.1),
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                        ),
+                                        child: Icon(
+                                          Icons.tv,
+                                          color: secondary,
+                                          size: 24,
+                                        ),
+                                      ),
+                                      SizedBox(width: 16),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            AppText.body(
+                                              provider.name,
+                                              fontSize: 16.sp,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                            SizedBox(height: 4),
+                                            Row(
+                                              children: [
+                                                Container(
+                                                  padding: EdgeInsets.symmetric(
+                                                    horizontal: 8,
+                                                    vertical: 2,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color:
+                                                        provider.status == 'On'
+                                                            ? Colors.green
+                                                                .withOpacity(
+                                                                  0.1,
+                                                                )
+                                                            : Colors.red
+                                                                .withOpacity(
+                                                                  0.1,
+                                                                ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          4,
+                                                        ),
+                                                  ),
+                                                  child: AppText.body(
+                                                    provider.status,
+                                                    fontSize: 11.sp,
+                                                    color:
+                                                        provider.status == 'On'
+                                                            ? Colors.green
+                                                            : Colors.red,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                                if (provider.discount !=
+                                                    null) ...[
+                                                  SizedBox(width: 8),
+                                                  AppText.body(
+                                                    provider.discount!,
+                                                    fontSize: 11.sp,
+                                                    color: Colors.orange,
+                                                    fontWeight: FontWeight.w500,
+                                                  ),
+                                                ],
+                                              ],
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      if (isSelected)
+                                        Icon(
+                                          Icons.check_circle,
+                                          color: secondary,
+                                          size: 24,
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                ),
+                SizedBox(height: MediaQuery.of(context).padding.bottom + 16),
+              ],
+            ),
+          ),
+    );
   }
 
-  bool _isFormValid() {
-    return selectedProvider != null &&
-        selectedPackage != null &&
-        iucController.text.trim().isNotEmpty;
-  }
-
-  // Updated method to handle continue button tap
-  void _handleContinue() async {
-    if (!_isFormValid()) {
+  Future<void> _verifyCardNumber() async {
+    if (selectedProvider == null || cardNumberController.text.trim().isEmpty) {
       ref
           .read(notificationNotifierProvider.notifier)
           .show(
             NotificationData(
               title: 'Error!',
-              message:
-                  "Please select a provider and package and enter a valid IUC number.",
+              message: "Please select a provider and enter card number.",
               color: Colors.red,
               icon: Icons.error,
             ),
@@ -69,107 +346,176 @@ class _BuyCableTvScreenState extends ConsumerState<BuyCableTvScreen> {
       return;
     }
 
-    // Show a loading dialog
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) {
-        return const AlertDialog(
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CircularProgressIndicator(),
-              SizedBox(height: 16),
-              Text("Processing your request..."),
-            ],
-          ),
-        );
-      },
-    );
+    setState(() {
+      isVerifying = true;
+      verifiedCustomer = null;
+    });
+
+    try {
+      final cableTvNotifier = ref.read(cableTvNotifierProvider.notifier);
+      final verification = await cableTvNotifier.verifyIucNumber(
+        selectedProvider!.name,
+        cardNumberController.text.trim(),
+      );
+
+      if (mounted) {
+        setState(() {
+          verifiedCustomer = verification;
+          isVerifying = false;
+        });
+
+        ref
+            .read(notificationNotifierProvider.notifier)
+            .show(
+              NotificationData(
+                title: 'Verified ✓',
+                message: "Card verified for ${verification.customer}",
+                color: Colors.green,
+                icon: Icons.check_circle,
+              ),
+            );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => isVerifying = false);
+
+        ref
+            .read(notificationNotifierProvider.notifier)
+            .show(
+              NotificationData(
+                title: 'Verification Failed',
+                message: e.toString().replaceAll('Exception: ', ''),
+                color: Colors.red,
+                icon: Icons.error,
+              ),
+            );
+      }
+    }
+  }
+
+  void _selectPlan(CablePlan plan) {
+    setState(() => selectedPlan = plan);
+  }
+
+  bool _isFormValid() {
+    return selectedProvider != null &&
+        selectedPlan != null &&
+        verifiedCustomer != null &&
+        cardNumberController.text.trim().isNotEmpty;
+  }
+
+  void _handleContinue() async {
+    if (!_isFormValid()) {
+      ref
+          .read(notificationNotifierProvider.notifier)
+          .show(
+            NotificationData(
+              title: 'Error!',
+              message: "Please complete all fields and verify card number.",
+              color: Colors.red,
+              icon: Icons.error,
+            ),
+          );
+      return;
+    }
+
+    if (isProcessing) return;
+
+    setState(() => isProcessing = true);
 
     try {
       final cableTvNotifier = ref.read(cableTvNotifierProvider.notifier);
 
-      // Verify the IUC/Smart Card number
-      await cableTvNotifier.verifyIucNumber(
-        selectedProvider!.name,
-        iucController.text.trim(),
-      );
-
-      // process the subscription
       final subscriptionResult = await cableTvNotifier.processSubscription(
         provider: selectedProvider!.name,
-        plan: selectedPackage!.name.split(" ")[1],
-        cardNumber: iucController.text.trim(),
+        plan: selectedPlan!.planId,
+        cardNumber: cardNumberController.text.trim(),
         service: "cable",
       );
 
-      // Dismiss the loading dialog
-      Navigator.pop(context);
+      if (mounted) {
+        setState(() => isProcessing = false);
 
-      // Show the final result in a new dialog
-      showDialog(
-        context: context,
-        builder:
-            (context) => AlertDialog(
-              title: const Text("Subscription Result"),
-              content: Text(
-                subscriptionResult['message'] ?? "Subscription successful!",
+        ref
+            .read(notificationNotifierProvider.notifier)
+            .show(
+              NotificationData(
+                title: 'Success! ✅',
+                message:
+                    subscriptionResult['message'] ?? "Subscription successful!",
+                color: Colors.green,
+                icon: Icons.check_circle,
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text("OK"),
-                ),
-              ],
-            ),
-      );
-    } on DioException catch (e) {
-      // Dismiss the loading dialog
-      Navigator.pop(context);
+            );
 
-      // Show a detailed error message from DioException
-      String errorMessage = "An unknown error occurred.";
-      if (e.response != null &&
-          e.response!.data != null &&
-          e.response!.data['message'] != null) {
-        errorMessage = e.response!.data['message'];
-      } else {
-        errorMessage = e.message ?? "Network error. Please try again.";
+        showDialog(
+          context: context,
+          builder:
+              (context) => AlertDialog(
+                title: Row(
+                  children: [
+                    Icon(Icons.check_circle, color: Colors.green),
+                    SizedBox(width: 8),
+                    Text(
+                      "Subscription Successful",
+                      style: TextStyle(fontSize: 16),
+                    ),
+                  ],
+                ),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      subscriptionResult['message'] ??
+                          "Subscription successful!",
+                    ),
+                    if (subscriptionResult.containsKey('data')) ...[
+                      SizedBox(height: 12),
+                      Text(
+                        "Details:",
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      SizedBox(height: 8),
+                      Text(subscriptionResult['data'].toString()),
+                    ],
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      setState(() {
+                        cardNumberController.clear();
+                        selectedProvider = null;
+                        selectedPlan = null;
+                        verifiedCustomer = null;
+                        plans = [];
+                      });
+                    },
+                    child: const Text("OK"),
+                  ),
+                ],
+              ),
+        );
       }
-
-      showDialog(
-        context: context,
-        builder:
-            (context) => AlertDialog(
-              title: const Text("Error"),
-              content: Text(errorMessage),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text("OK"),
-                ),
-              ],
-            ),
-      );
     } catch (e) {
-      // Handle other potential errors
-      Navigator.pop(context);
+      if (mounted) {
+        setState(() => isProcessing = false);
 
-      showDialog(
-        context: context,
-        builder:
-            (context) => AlertDialog(
-              title: const Text("Error"),
-              content: Text("An unexpected error occurred: $e"),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text("OK"),
-                ),
-              ],
-            ),
-      );
+        String errorMessage = e.toString().replaceAll('Exception: ', '');
+
+        ref
+            .read(notificationNotifierProvider.notifier)
+            .show(
+              NotificationData(
+                title: 'Error!',
+                message: errorMessage,
+                color: Colors.red,
+                icon: Icons.error,
+              ),
+            );
+      }
     }
   }
 
@@ -181,36 +527,134 @@ class _BuyCableTvScreenState extends ConsumerState<BuyCableTvScreen> {
       body: Stack(
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+            padding: EdgeInsets.symmetric(horizontal: 24.w),
             child: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SizedBox(height: 20.h),
 
-                  // Service Provider Selection
-                  CableTvSelectionButton(
-                    label: "Service Provider",
-                    selectedValue: selectedProvider?.name,
-                    placeholder: "Select Cable TV Provider",
-                    onTap: _showProviderSelection,
+                  // Card Number Input (First)
+                  AppText.body(
+                    "Card/IUC Number",
+                    fontSize: 15.sp,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  SizedBox(height: 8.h),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: AppTextField2(
+                          controller: cardNumberController,
+                          keyboardType: TextInputType.number,
+                          hint: "Enter Card/IUC number",
+                          formatter: [FilteringTextInputFormatter.digitsOnly],
+                        ),
+                      ),
+                    ],
                   ),
 
                   SizedBox(height: 20.h),
 
-                  // IUC Number Input
+                  // Service Provider Selection
                   AppText.body(
-                    "IUC Number",
+                    "Service Provider",
                     fontSize: 15.sp,
                     fontWeight: FontWeight.w500,
                   ),
-                  const SizedBox(height: 8),
-                  AppTextField2(
-                    controller: iucController,
-                    keyboardType: TextInputType.number,
-                    hint: "Enter IUC/Smart Card number",
-                    formatter: [FilteringTextInputFormatter.digitsOnly],
+                  SizedBox(height: 8.h),
+                  GestureDetector(
+                    onTap: _showProviderSelection,
+                    child: Container(
+                      width: double.infinity,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color:
+                              selectedProvider != null
+                                  ? secondary.withOpacity(.5)
+                                  : black,
+                          width: 1,
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: AppText.body(
+                              selectedProvider?.name ??
+                                  "Select Cable TV Provider",
+                              fontSize: 14.sp,
+                              color:
+                                  selectedProvider != null
+                                      ? black
+                                      : Colors.grey[600]!,
+                            ),
+                          ),
+                          Icon(Icons.arrow_drop_down, color: black),
+                        ],
+                      ),
+                    ),
                   ),
+
+                  // Verify Button
+                  if (selectedProvider != null &&
+                      cardNumberController.text.trim().isNotEmpty) ...[
+                    SizedBox(height: 16.h),
+                    AppButton.primary(
+                      title:
+                          isVerifying ? "Verifying..." : "Verify Card Number",
+                      onTap: isVerifying ? null : _verifyCardNumber,
+                    ),
+                  ],
+
+                  // Verified Customer Info
+                  if (verifiedCustomer != null) ...[
+                    SizedBox(height: 20.h),
+                    Container(
+                      padding: EdgeInsets.all(16.w),
+                      decoration: BoxDecoration(
+                        color: Colors.green.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: Colors.green.withOpacity(0.3),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.check_circle,
+                                color: Colors.green,
+                                size: 20,
+                              ),
+                              SizedBox(width: 8.w),
+                              AppText.body(
+                                "Verified Customer",
+                                fontSize: 16.sp,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.green,
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: 12.h),
+                          _buildInfoRow(
+                            "Customer Name",
+                            verifiedCustomer!.customer,
+                          ),
+                          _buildInfoRow(
+                            "Card Number",
+                            verifiedCustomer!.cardNumber,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
 
                   SizedBox(height: 20.h),
 
@@ -222,285 +666,128 @@ class _BuyCableTvScreenState extends ConsumerState<BuyCableTvScreen> {
                       fontWeight: FontWeight.w500,
                     ),
                     SizedBox(height: 12.h),
-                    ListView.separated(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: selectedProvider!.packages.length,
-                      separatorBuilder:
-                          (context, index) => SizedBox(height: 12),
-                      itemBuilder: (context, index) {
-                        final package = selectedProvider!.packages[index];
-                        final bool isSelected = selectedPackage == package;
 
-                        return GestureDetector(
-                          onTap: () => _selectPackage(package),
-                          child: AnimatedContainer(
-                            duration: Duration(
-                              milliseconds: 10,
-                            ), // 10ms animation
-                            padding: EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color:
-                                  isSelected
-                                      ? selectedProvider!.color.withOpacity(.1)
-                                      : Colors.white,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
+                    if (isLoadingPlans)
+                      Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(24.w),
+                          child: CircularProgressIndicator(),
+                        ),
+                      )
+                    else if (plans.isEmpty)
+                      Container(
+                        padding: EdgeInsets.all(24.w),
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade100,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.grey.shade300),
+                        ),
+                        child: Column(
+                          children: [
+                            Icon(
+                              Icons.tv,
+                              size: 48,
+                              color: Colors.grey.shade400,
+                            ),
+                            SizedBox(height: 12.h),
+                            AppText.body(
+                              "No packages available for this provider",
+                              fontSize: 14.sp,
+                              color: Colors.grey.shade600,
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: plans.length,
+                        separatorBuilder:
+                            (context, index) => SizedBox(height: 12.h),
+                        itemBuilder: (context, index) {
+                          final plan = plans[index];
+                          final isSelected = selectedPlan?.id == plan.id;
+
+                          return GestureDetector(
+                            onTap: () => _selectPlan(plan),
+                            child: AnimatedContainer(
+                              duration: Duration(milliseconds: 200),
+                              padding: EdgeInsets.all(16.w),
+                              decoration: BoxDecoration(
                                 color:
                                     isSelected
-                                        ? selectedProvider!.color.withOpacity(
-                                          0.5,
-                                        )
-                                        : Colors.grey.shade300,
-                                width: isSelected ? 2 : 1,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(0.05),
-                                  blurRadius: 4,
-                                  offset: Offset(0, 2),
+                                        ? secondary.withOpacity(.1)
+                                        : Colors.white,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color:
+                                      isSelected
+                                          ? secondary
+                                          : Colors.grey.shade300,
+                                  width: isSelected ? 2 : 1,
                                 ),
-                              ],
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
-                                            children: [
-                                              SizedBox(
-                                                // width: 200,
-                                                child: AppText.body(
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  maxLines: 1,
-                                                  package.name,
-                                                  fontSize: 16.sp,
-                                                  fontWeight: FontWeight.w600,
-                                                  color:
-                                                      isSelected
-                                                          ? selectedProvider!
-                                                              .color
-                                                          : black,
-                                                ),
-                                              ),
-                                              if (package.isPopular) ...[
-                                                SizedBox(width: 10),
-                                                Container(
-                                                  padding: EdgeInsets.symmetric(
-                                                    horizontal: 6,
-                                                    vertical: 2,
-                                                  ),
-                                                  decoration: BoxDecoration(
-                                                    color: Colors.orange,
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                          4,
-                                                        ),
-                                                  ),
-                                                  child: AppText.body(
-                                                    "POPULAR",
-                                                    fontSize: 10.sp,
-                                                    color: Colors.white,
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                                ),
-                                              ],
-                                            ],
-                                          ),
-                                          SizedBox(height: 10),
-                                          AppText.body(
-                                            package.description,
-                                            fontSize: 13.sp,
-                                            color: Colors.grey.shade600,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    Column(
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(0.05),
+                                    blurRadius: 4,
+                                    offset: Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
                                       crossAxisAlignment:
-                                          CrossAxisAlignment.end,
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        AppText.amount(
-                                          package.priceText,
-                                          color:
-                                              isSelected
-                                                  ? selectedProvider!.color
-                                                  : black,
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 16.sp,
-                                        ),
                                         AppText.body(
-                                          package.validity,
+                                          plan.name,
+                                          fontSize: 16.sp,
+                                          fontWeight: FontWeight.w600,
+                                          color: isSelected ? secondary : black,
+                                        ),
+                                        SizedBox(height: 4.h),
+                                        AppText.body(
+                                          plan.cable,
                                           fontSize: 12.sp,
                                           color: Colors.grey.shade600,
                                         ),
                                       ],
                                     ),
-                                  ],
-                                ),
-                                SizedBox(height: 12),
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 4,
-                                  children:
-                                      package.features
-                                          .map(
-                                            (feature) => Container(
-                                              padding: EdgeInsets.symmetric(
-                                                horizontal: 8,
-                                                vertical: 4,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: selectedProvider!.color
-                                                    .withOpacity(0.1),
-                                                borderRadius:
-                                                    BorderRadius.circular(6),
-                                              ),
-                                              child: AppText.body(
-                                                feature,
-                                                fontSize: 11.sp,
-                                                color: selectedProvider!.color,
-                                                fontWeight: FontWeight.w500,
-                                              ),
-                                            ),
-                                          )
-                                          .toList(),
-                                ),
-                                if (isSelected) ...[
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.end,
+                                  ),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
                                     children: [
-                                      Icon(
-                                        Icons.check,
-                                        color: selectedProvider!.color,
-                                        size: 20,
+                                      AppText.amount(
+                                        plan.priceText,
+                                        color: isSelected ? secondary : black,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 16.sp,
                                       ),
-                                      SizedBox(width: 4),
+                                      if (isSelected)
+                                        Icon(
+                                          Icons.check_circle,
+                                          color: secondary,
+                                          size: 20,
+                                        ),
                                     ],
                                   ),
                                 ],
-                              ],
+                              ),
                             ),
-                          ),
-                        );
-                      },
-                    ),
-                  ] else ...[
-                    Container(
-                      padding: EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade100,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.grey.shade300),
+                          );
+                        },
                       ),
-                      child: Column(
-                        children: [
-                          Icon(Icons.tv, size: 48, color: Colors.grey.shade400),
-                          SizedBox(height: 12),
-                          AppText.body(
-                            "Select a cable TV provider to view available packages",
-                            fontSize: 14.sp,
-                            color: Colors.grey.shade600,
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-
-                  // Package Details (when package is selected)
-                  if (selectedPackage != null) ...[
-                    SizedBox(height: 24.h),
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: selectedProvider!.color.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: selectedProvider!.color.withOpacity(0.2),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.info_outline,
-                                color: selectedProvider!.color,
-                                size: 20,
-                              ),
-                              const SizedBox(width: 8),
-                              AppText.body(
-                                "Subscription Details",
-                                fontSize: 16.sp,
-                                fontWeight: FontWeight.w600,
-                                color: selectedProvider!.color,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          _buildDetailRow(
-                            "Provider",
-                            selectedProvider!.name,
-                            selectedProvider!.icon,
-                          ),
-                          _buildDetailRow(
-                            "Package",
-                            selectedPackage!.name,
-                            Icons.live_tv,
-                          ),
-                          _buildDetailRow(
-                            "Price",
-                            selectedPackage!.priceText,
-                            Icons.monetization_on,
-                          ),
-                          _buildDetailRow(
-                            "Validity",
-                            selectedPackage!.validity,
-                            Icons.access_time,
-                          ),
-                          _buildDetailRow(
-                            "Channels",
-                            "${selectedPackage!.features.length}+ channels",
-                            Icons.live_tv,
-                          ),
-                          const Divider(height: 20),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              AppText.body(
-                                "Total Amount",
-                                fontSize: 16.sp,
-                                fontWeight: FontWeight.w600,
-                              ),
-                              AppText.amount(
-                                selectedPackage!.priceText,
-                                color: selectedProvider!.color,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 18.sp,
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
                   ],
 
                   // Subscription Summary
-                  if (selectedProvider != null || selectedPackage != null) ...[
+                  if (selectedProvider != null || selectedPlan != null) ...[
                     SizedBox(height: 20.h),
                     Container(
-                      padding: const EdgeInsets.all(16),
+                      padding: EdgeInsets.all(16.w),
                       decoration: BoxDecoration(
                         color: secondary.withOpacity(0.1),
                         borderRadius: BorderRadius.circular(12),
@@ -515,74 +802,46 @@ class _BuyCableTvScreenState extends ConsumerState<BuyCableTvScreen> {
                             fontWeight: FontWeight.w600,
                             color: primary,
                           ),
-                          const SizedBox(height: 8),
+                          SizedBox(height: 8.h),
                           if (selectedProvider != null)
-                            Row(
-                              children: [
-                                Icon(
-                                  selectedProvider!.icon,
-                                  color: selectedProvider!.color,
-                                  size: 16,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  "Provider: ${selectedProvider!.name}",
-                                  style: TextStyle(fontSize: 14.sp),
-                                ),
-                              ],
+                            _buildSummaryRow(
+                              Icons.tv,
+                              "Provider",
+                              selectedProvider!.name,
                             ),
-                          if (selectedPackage != null) ...[
-                            const SizedBox(height: 4),
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.live_tv,
-                                  color: selectedProvider!.color,
-                                  size: 16,
-                                ),
-                                const SizedBox(width: 8),
-                                SizedBox(
-                                  width: 200,
-                                  child: Text(
-                                    overflow: TextOverflow.ellipsis,
-                                    maxLines: 1,
-                                    "Package: ${selectedPackage!.name}",
-                                    style: TextStyle(fontSize: 14.sp),
-                                  ),
-                                ),
-                              ],
+                          if (selectedPlan != null)
+                            _buildSummaryRow(
+                              Icons.live_tv,
+                              "Package",
+                              selectedPlan!.name,
                             ),
-                          ],
-                          if (iucController.text.isNotEmpty) ...[
-                            const SizedBox(height: 4),
+                          if (verifiedCustomer != null)
+                            _buildSummaryRow(
+                              Icons.person,
+                              "Customer",
+                              verifiedCustomer!.customer,
+                            ),
+                          if (cardNumberController.text.isNotEmpty)
+                            _buildSummaryRow(
+                              Icons.credit_card,
+                              "Card Number",
+                              cardNumberController.text,
+                            ),
+                          if (selectedPlan != null) ...[
+                            Divider(height: 20.h),
                             Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Icon(
-                                  Icons.credit_card,
+                                AppText.body(
+                                  "Total Amount",
+                                  fontSize: 16.sp,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                AppText.amount(
+                                  selectedPlan!.priceText,
                                   color: secondary,
-                                  size: 16,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  "IUC: ${iucController.text}",
-                                  style: TextStyle(fontSize: 14.sp),
-                                ),
-                              ],
-                            ),
-                          ],
-                          if (selectedPackage != null) ...[
-                            const SizedBox(height: 4),
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.access_time,
-                                  color: secondary,
-                                  size: 16,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  "Validity: ${selectedPackage!.validity}",
-                                  style: TextStyle(fontSize: 14.sp),
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 18.sp,
                                 ),
                               ],
                             ),
@@ -596,10 +855,10 @@ class _BuyCableTvScreenState extends ConsumerState<BuyCableTvScreen> {
 
                   // Continue Button
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    padding: EdgeInsets.symmetric(horizontal: 20.w),
                     child: AppButton.primary(
-                      title: "Continue",
-                      onTap: _handleContinue,
+                      title: isProcessing ? "Processing..." : "Continue",
+                      onTap: isProcessing ? null : _handleContinue,
                     ),
                   ),
 
@@ -614,27 +873,26 @@ class _BuyCableTvScreenState extends ConsumerState<BuyCableTvScreen> {
     );
   }
 
-  Widget _buildDetailRow(String label, String value, IconData icon) {
+  Widget _buildInfoRow(String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: EdgeInsets.only(bottom: 8.h),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: selectedProvider!.color.withOpacity(0.7), size: 16),
-          const SizedBox(width: 8),
-          SizedBox(
-            // width: 150,
+          Expanded(
+            flex: 2,
             child: Text(
-              overflow: TextOverflow.ellipsis,
-              "$label: ",
-              style: TextStyle(fontSize: 13.sp, color: Colors.grey.shade600),
+              "$label:",
+              style: TextStyle(fontSize: 13.sp, color: Colors.grey.shade700),
             ),
           ),
           Expanded(
+            flex: 3,
             child: Text(
               value,
               style: TextStyle(
                 fontSize: 13.sp,
-                fontWeight: FontWeight.w500,
+                fontWeight: FontWeight.w600,
                 color: Colors.black87,
               ),
             ),
@@ -644,9 +902,23 @@ class _BuyCableTvScreenState extends ConsumerState<BuyCableTvScreen> {
     );
   }
 
-  @override
-  void dispose() {
-    iucController.dispose();
-    super.dispose();
+  Widget _buildSummaryRow(IconData icon, String label, String value) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: 8.h),
+      child: Row(
+        children: [
+          Icon(icon, color: secondary, size: 16),
+          SizedBox(width: 8.w),
+          Expanded(
+            child: Text(
+              "$label: $value",
+              style: TextStyle(fontSize: 14.sp),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 2,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

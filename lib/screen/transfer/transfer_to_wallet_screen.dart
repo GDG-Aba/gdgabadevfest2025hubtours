@@ -11,6 +11,7 @@ import 'package:maxplug/utils/notification_tab.dart';
 import 'package:maxplug/utils/text.dart';
 import 'package:maxplug/widgets/app_button.dart';
 import 'package:maxplug/widgets/app_text_field.dart';
+import 'package:maxplug/widgets/pin_sheet.dart'; // ⭐ PIN SHEET ADDED
 
 class TransferToWallet extends ConsumerStatefulWidget {
   const TransferToWallet({super.key});
@@ -37,6 +38,12 @@ class _TransferToWalletState extends ConsumerState<TransferToWallet> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    emailController.addListener(_onEmailChanged);
+  }
+
+  @override
   void dispose() {
     emailController.dispose();
     amountController.dispose();
@@ -44,24 +51,16 @@ class _TransferToWalletState extends ConsumerState<TransferToWallet> {
     super.dispose();
   }
 
-  @override
-  void initState() {
-    super.initState();
-    // Add listener to verify email when user stops typing
-    emailController.addListener(_onEmailChanged);
-  }
-
   void _onEmailChanged() {
     final email = emailController.text.trim();
+
     if (email.isNotEmpty && email.contains('@')) {
-      // Debounce: verify after user stops typing
       Future.delayed(const Duration(milliseconds: 800), () {
-        if (emailController.text.trim() == email && mounted) {
+        if (email == emailController.text.trim() && mounted) {
           ref.read(walletTransferProvider.notifier).verifyWalletUser(email);
         }
       });
     } else {
-      // Reset verification if email is invalid
       ref.read(walletTransferProvider.notifier).resetState();
     }
   }
@@ -73,46 +72,55 @@ class _TransferToWalletState extends ConsumerState<TransferToWallet> {
     });
   }
 
-  Future<void> _handleTransfer() async {
+  // ⭐ STEP 1 — Ask for PIN first
+  Future<void> _requestPinAndTransfer() async {
     final email = emailController.text.trim();
     final amountText = amountController.text.trim();
-    final narration = narrationController.text.trim();
     final transferState = ref.read(walletTransferProvider);
 
-    // Validation
-    if (email.isEmpty) {
-      _showError('Please enter recipient email address');
+    if (email.isEmpty || !email.contains('@')) {
+      _showError("Enter a valid email address");
       return;
     }
 
-    if (!email.contains('@')) {
-      _showError('Please enter a valid email address');
-      return;
-    }
-
-    // Check if user is verified
     if (transferState.verifiedUser == null) {
-      _showError('Please wait for email verification to complete');
+      _showError("Please wait for verification");
       return;
     }
 
     if (amountText.isEmpty) {
-      _showError('Please enter amount');
+      _showError("Enter amount");
       return;
     }
 
-    final amount = double.tryParse(amountText);
-    if (amount == null || amount <= 0) {
-      _showError('Please enter a valid amount');
-      return;
-    }
+    // ⭐ Show PIN keypad
+    final pin = await PinKeypad.show(
+      context,
+      title: "Enter PIN",
+      subtitle: "Confirm wallet transfer",
+    );
 
-    // Show loading dialog
+    if (pin == null || pin.isEmpty) return;
+
+    // Proceed with transfer
+    _handleTransfer(pin);
+  }
+
+  // ⭐ STEP 2 — Updated to receive PIN
+  Future<void> _handleTransfer(String pin) async {
+    final email = emailController.text.trim();
+    final amount = double.tryParse(amountController.text.trim())!;
+    final narration =
+        narrationController.text.trim().isEmpty
+            ? null
+            : narrationController.text.trim();
+
+    // Show loader
     showDialog(
       context: context,
       barrierDismissible: false,
       builder:
-          (context) => Center(
+          (_) => Center(
             child: Card(
               margin: EdgeInsets.symmetric(horizontal: 40.w),
               child: Padding(
@@ -130,30 +138,26 @@ class _TransferToWalletState extends ConsumerState<TransferToWallet> {
           ),
     );
 
-    // Perform transfer
     final response = await ref
         .read(walletTransferProvider.notifier)
         .transferToWallet(
           recipientEmail: email,
           amount: amount,
-          narration: narration.isEmpty ? null : narration,
+          narration: narration,
+          pin: pin, // ⭐ PIN ADDED HERE
+          // saveAsBeneficiary: saveAsBeneficiary,
         );
 
-    // Close loading dialog
     if (mounted) Navigator.pop(context);
 
-    // Handle response
     if (response.status == '200' || response.status == 'success') {
-      // Navigate to success screen
       ref.read(routerProvider).pushNamed(successScreen, extra: response);
     } else {
-      // Show error
       _showError(response.message);
     }
   }
 
   void _showError(String message) {
-    if (!mounted) return;
     ref
         .read(notificationNotifierProvider.notifier)
         .show(
@@ -186,7 +190,6 @@ class _TransferToWalletState extends ConsumerState<TransferToWallet> {
                 hint: "Enter Email Address",
               ),
 
-              // Verification Status Display
               if (transferState.isVerifying)
                 Padding(
                   padding: EdgeInsets.only(top: 8.h),
@@ -201,11 +204,7 @@ class _TransferToWalletState extends ConsumerState<TransferToWallet> {
                         ),
                       ),
                       SizedBox(width: 8.w),
-                      AppText.body(
-                        'Verifying email...',
-                        fontSize: 12.sp,
-                        color: Colors.grey[600],
-                      ),
+                      AppText.body('Verifying email...', fontSize: 12.sp),
                     ],
                   ),
                 ),
@@ -218,35 +217,25 @@ class _TransferToWalletState extends ConsumerState<TransferToWallet> {
                     decoration: BoxDecoration(
                       color: Colors.green.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.green.withOpacity(0.3)),
                     ),
                     child: Row(
                       children: [
-                        Icon(
-                          Icons.check_circle,
-                          color: Colors.green,
-                          size: 20.sp,
-                        ),
+                        Icon(Icons.check_circle, color: Colors.green),
                         SizedBox(width: 8.w),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              AppText.body(
-                                'Account Verified',
-                                fontSize: 12.sp,
-                                color: Colors.green[700],
-                                fontWeight: FontWeight.w600,
-                              ),
-                              SizedBox(height: 2.h),
-                              AppText.body(
-                                transferState.verifiedUser!.fullName,
-                                fontSize: 14.sp,
-                                color: Colors.black87,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ],
-                          ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AppText.body(
+                              "Account Verified",
+                              fontSize: 12.sp,
+                              color: Colors.green[700],
+                            ),
+                            AppText.body(
+                              transferState.verifiedUser!.fullName,
+                              fontSize: 14.sp,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -261,15 +250,10 @@ class _TransferToWalletState extends ConsumerState<TransferToWallet> {
                     decoration: BoxDecoration(
                       color: Colors.red.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.red.withOpacity(0.3)),
                     ),
                     child: Row(
                       children: [
-                        Icon(
-                          Icons.error_outline,
-                          color: Colors.red,
-                          size: 20.sp,
-                        ),
+                        Icon(Icons.error_outline, color: Colors.red),
                         SizedBox(width: 8.w),
                         Expanded(
                           child: AppText.body(
@@ -283,21 +267,17 @@ class _TransferToWalletState extends ConsumerState<TransferToWallet> {
                   ),
                 ),
 
-              const SizedBox(height: 10),
+              SizedBox(height: 10),
 
               Row(
-                mainAxisAlignment: MainAxisAlignment.start,
                 children: [
                   Transform.scale(
                     scaleY: 0.6,
                     scaleX: 0.7,
                     alignment: Alignment.centerLeft,
                     child: Switch(
-                      padding: EdgeInsets.zero,
                       value: saveAsBeneficiary,
-                      onChanged: (val) {
-                        setState(() => saveAsBeneficiary = val);
-                      },
+                      onChanged: (v) => setState(() => saveAsBeneficiary = v),
                       activeColor: Colors.white,
                       activeTrackColor: primaryLight,
                       inactiveThumbColor: Colors.white,
@@ -308,20 +288,20 @@ class _TransferToWalletState extends ConsumerState<TransferToWallet> {
                 ],
               ),
 
-              const SizedBox(height: 16),
+              SizedBox(height: 16),
 
               GridView.builder(
                 shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
+                physics: NeverScrollableScrollPhysics(),
                 itemCount: quickAmounts.length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 3,
                   mainAxisSpacing: 12,
                   crossAxisSpacing: 12,
                   childAspectRatio: 1.5,
                 ),
-                itemBuilder: (context, index) {
-                  final bool isSelected = selectedAmountIndex == index;
+                itemBuilder: (_, index) {
+                  final isSelected = selectedAmountIndex == index;
                   return GestureDetector(
                     onTap: () => _selectAmount(index),
                     child: Container(
@@ -336,22 +316,14 @@ class _TransferToWalletState extends ConsumerState<TransferToWallet> {
                               isSelected
                                   ? secondary.withOpacity(0.5)
                                   : Colors.transparent,
-                          width: 2,
                         ),
                       ),
                       child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            AppText.amount(
-                              quickAmounts[index]["price"],
-                              color: isSelected ? primary : black,
-                              fontWeight:
-                                  isSelected
-                                      ? FontWeight.w600
-                                      : FontWeight.normal,
-                            ),
-                          ],
+                        child: AppText.amount(
+                          quickAmounts[index]["price"],
+                          color: isSelected ? primary : black,
+                          fontWeight:
+                              isSelected ? FontWeight.w600 : FontWeight.normal,
                         ),
                       ),
                     ),
@@ -359,7 +331,7 @@ class _TransferToWalletState extends ConsumerState<TransferToWallet> {
                 },
               ),
 
-              const SizedBox(height: 16),
+              SizedBox(height: 16),
               AppText.body("Amount", fontSize: 15.sp),
               SizedBox(height: 8),
               AppTextField2(
@@ -368,16 +340,15 @@ class _TransferToWalletState extends ConsumerState<TransferToWallet> {
                 hint: "Enter Amount",
               ),
 
-              const SizedBox(height: 16),
+              SizedBox(height: 16),
               AppText.body("Narration (Optional)", fontSize: 15.sp),
               SizedBox(height: 8),
               AppTextField2(
                 controller: narrationController,
-                keyboardType: TextInputType.text,
                 hint: "Add a note",
               ),
 
-              const SizedBox(height: 24),
+              SizedBox(height: 24),
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: 20),
                 child: AppButton.primary(
@@ -386,15 +357,16 @@ class _TransferToWalletState extends ConsumerState<TransferToWallet> {
                           ? "Processing..."
                           : "Continue",
                   onTap:
-                      (transferState.isTransferring ||
-                              transferState.verifiedUser == null)
+                      transferState.verifiedUser == null ||
+                              transferState.isTransferring
                           ? null
-                          : _handleTransfer,
+                          : _requestPinAndTransfer, // ⭐ USE PIN FLOW
                 ),
               ),
             ],
           ),
-          const NotificationTab(),
+
+          NotificationTab(),
         ],
       ),
     );

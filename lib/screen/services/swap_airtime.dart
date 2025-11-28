@@ -90,7 +90,7 @@ class _SwapAirtimeScreenState extends ConsumerState<SwapAirtimeScreen> {
       ),
       builder: (context) {
         return Container(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(10),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -100,9 +100,10 @@ class _SwapAirtimeScreenState extends ConsumerState<SwapAirtimeScreen> {
                 fontSize: 18.sp,
                 fontWeight: FontWeight.bold,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
               ...networks.map((network) {
                 return ListTile(
+                  dense: true,
                   leading:
                       _getNetworkIcon(network.network) != null
                           ? ClipRRect(
@@ -129,7 +130,7 @@ class _SwapAirtimeScreenState extends ConsumerState<SwapAirtimeScreen> {
                     Navigator.pop(context);
                   },
                 );
-              }).toList(),
+              }),
             ],
           ),
         );
@@ -157,68 +158,70 @@ class _SwapAirtimeScreenState extends ConsumerState<SwapAirtimeScreen> {
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
-            return AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              title: const Text(
-                "Enter OTP",
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text("Enter the OTP sent to your phone number"),
-                  const SizedBox(height: 16),
-                  AppTextField2(
-                    controller: otpController,
-                    keyboardType: TextInputType.number,
-                    hint: "Enter OTP",
-                    enabled: !isVerifyingOtp,
-                  ),
-                  if (isVerifyingOtp) ...[
+            return SingleChildScrollView(
+              child: AlertDialog(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                title: const Text(
+                  "Enter OTP",
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text("Enter the OTP sent to your phone number"),
                     const SizedBox(height: 16),
-                    const CircularProgressIndicator(),
-                    const SizedBox(height: 8),
-                    const Text("Verifying OTP..."),
+                    AppTextField2(
+                      controller: otpController,
+                      keyboardType: TextInputType.number,
+                      hint: "Enter OTP",
+                      enabled: !isVerifyingOtp,
+                    ),
+                    if (isVerifyingOtp) ...[
+                      const SizedBox(height: 16),
+                      const CircularProgressIndicator(),
+                      const SizedBox(height: 8),
+                      const Text("Verifying OTP..."),
+                    ],
                   ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed:
+                        isVerifyingOtp
+                            ? null
+                            : () {
+                              Navigator.pop(context);
+                            },
+                    child: const Text("Cancel"),
+                  ),
+                  TextButton(
+                    onPressed:
+                        isVerifyingOtp
+                            ? null
+                            : () async {
+                              setDialogState(() {
+                                isVerifyingOtp = true;
+                              });
+                              setState(() {
+                                isVerifyingOtp = true;
+                              });
+                              await _verifyOtp();
+                              setDialogState(() {
+                                isVerifyingOtp = false;
+                              });
+                              setState(() {
+                                isVerifyingOtp = false;
+                              });
+                              if (mounted) {
+                                Navigator.pop(context);
+                              }
+                            },
+                    child: const Text("Verify"),
+                  ),
                 ],
               ),
-              actions: [
-                TextButton(
-                  onPressed:
-                      isVerifyingOtp
-                          ? null
-                          : () {
-                            Navigator.pop(context);
-                          },
-                  child: const Text("Cancel"),
-                ),
-                TextButton(
-                  onPressed:
-                      isVerifyingOtp
-                          ? null
-                          : () async {
-                            setDialogState(() {
-                              isVerifyingOtp = true;
-                            });
-                            setState(() {
-                              isVerifyingOtp = true;
-                            });
-                            await _verifyOtp();
-                            setDialogState(() {
-                              isVerifyingOtp = false;
-                            });
-                            setState(() {
-                              isVerifyingOtp = false;
-                            });
-                            if (mounted) {
-                              Navigator.pop(context);
-                            }
-                          },
-                  child: const Text("Verify"),
-                ),
-              ],
             );
           },
         );
@@ -227,46 +230,107 @@ class _SwapAirtimeScreenState extends ConsumerState<SwapAirtimeScreen> {
   }
 
   void _showPinDialog() {
+    // Get default PIN based on selected network
+    String getDefaultPin() {
+      switch (selectedNetworkName?.toUpperCase()) {
+        case 'MTN':
+          return '0000';
+        case 'AIRTEL':
+          return '1234';
+        case 'GLO':
+          return '00000';
+        case '9MOBILE':
+          return 'N/A'; // or whatever default 9mobile uses
+        default:
+          return 'N/A';
+      }
+    }
+
+    // Get PIN length info
+    String getPinLengthInfo() {
+      switch (selectedNetworkName?.toUpperCase()) {
+        case 'MTN':
+        case 'AIRTEL':
+          return '4-digit';
+        case 'GLO':
+          return '5-digit';
+        case '9MOBILE':
+          return '4-digit'; // adjust if needed
+        default:
+          return '';
+      }
+    }
+
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (context) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          title: const Text(
-            "Enter PIN",
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text("Enter your 4-digit PIN to complete the transaction"),
-              const SizedBox(height: 16),
-              AppTextField2(
-                controller: pinController,
-                keyboardType: TextInputType.number,
-                hint: "Enter PIN",
-                // obscureText: true,
+        return SingleChildScrollView(
+          child: AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            title: Text(
+              "Enter ${getPinLengthInfo()} PIN",
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "Please enter your $selectedNetworkName Share & Sell PIN to complete this Airtime Swap transaction.",
+                  style: const TextStyle(fontSize: 14),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.blue.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.blue.withOpacity(0.3)),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.info_outline, color: Colors.blue, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          "If you haven't changed it before, the default Share & Sell PIN for $selectedNetworkName is ${getDefaultPin()}.",
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.blue[700],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                AppTextField2(
+                  controller: pinController,
+                  keyboardType: TextInputType.number,
+                  hint: "Enter ${getPinLengthInfo()} PIN",
+                  // obscureText: true, // Uncommented for security
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                },
+                child: const Text("Cancel"),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  _sendAirtimeSwap();
+                },
+                child: const Text("Submit"),
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-              },
-              child: const Text("Cancel"),
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-                _sendAirtimeSwap();
-              },
-              child: const Text("Submit"),
-            ),
-          ],
         );
       },
     );

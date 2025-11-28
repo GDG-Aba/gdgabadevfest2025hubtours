@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:maxplug/constants/constants.dart';
+import 'package:maxplug/controller/dashboard_provider/dashboard_provider.dart';
 import 'package:maxplug/screen/card/card_screen.dart';
 import 'package:maxplug/screen/dashboard/dashboard_screen.dart';
 import 'package:maxplug/screen/pos/pos_screen.dart';
@@ -56,6 +57,7 @@ class HomeNave extends ConsumerWidget {
             child: RefreshIndicator(
               onRefresh: () async {
                 await Future.delayed(Duration(milliseconds: 800));
+                ref.invalidate(dashboardNotifierProvider);
               },
               child: tabs[currentIndex],
             ),

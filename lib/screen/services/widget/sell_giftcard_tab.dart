@@ -61,17 +61,31 @@ class _SellGiftCardTabState extends ConsumerState<SellGiftCardTab> {
       });
     } catch (e) {
       setState(() => isLoading = false);
-      ref
-          .read(notificationNotifierProvider.notifier)
-          .show(
-            NotificationData(
-              title: 'Error!',
-              message: "Failed to load gift cards: ${e.toString()}",
-              color: Colors.red,
-              icon: Icons.error,
-            ),
-          );
+      _showNotification(
+        title: 'Error!',
+        message: "Failed to load gift cards: ${e.toString()}",
+        color: Colors.red,
+        icon: Icons.error,
+      );
     }
+  }
+
+  void _showNotification({
+    required String title,
+    required String message,
+    required Color color,
+    required IconData icon,
+  }) {
+    ref
+        .read(notificationNotifierProvider.notifier)
+        .show(
+          NotificationData(
+            title: title,
+            message: message,
+            color: color,
+            icon: icon,
+          ),
+        );
   }
 
   List<Map<String, dynamic>> get availableAmounts {
@@ -99,7 +113,7 @@ class _SellGiftCardTabState extends ConsumerState<SellGiftCardTab> {
             height: MediaQuery.of(context).size.height * 0.7,
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
             ),
             child: Column(
               children: [
@@ -211,16 +225,12 @@ class _SellGiftCardTabState extends ConsumerState<SellGiftCardTab> {
 
   void _showCountrySelection() async {
     if (selectedGiftCard == null) {
-      ref
-          .read(notificationNotifierProvider.notifier)
-          .show(
-            NotificationData(
-              title: 'Info',
-              message: "Please select a gift card first",
-              color: Colors.orange,
-              icon: Icons.info,
-            ),
-          );
+      _showNotification(
+        title: 'Info',
+        message: "Please select a gift card first",
+        color: Colors.orange,
+        icon: Icons.info,
+      );
       return;
     }
 
@@ -231,7 +241,7 @@ class _SellGiftCardTabState extends ConsumerState<SellGiftCardTab> {
           (context) => Container(
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
             ),
             padding: EdgeInsets.all(16),
             child: Column(
@@ -289,65 +299,93 @@ class _SellGiftCardTabState extends ConsumerState<SellGiftCardTab> {
 
   Future<void> _pickImages() async {
     try {
-      final List<XFile> images = await _picker.pickMultiImage();
+      final List<XFile> images = await _picker.pickMultiImage(
+        imageQuality: 85, // Compress images to prevent memory issues
+      );
+
       if (images.isNotEmpty) {
+        // Validate file sizes
+        for (var image in images) {
+          final file = File(image.path);
+          final fileSize = await file.length();
+
+          // Check if file size is too large (e.g., 10MB limit)
+          if (fileSize > 10 * 1024 * 1024) {
+            _showNotification(
+              title: 'Error',
+              message:
+                  "Some images are too large. Please select images under 10MB.",
+              color: Colors.orange,
+              icon: Icons.warning,
+            );
+            return;
+          }
+        }
+
         setState(() {
           selectedImages.addAll(images);
         });
-        ref
-            .read(notificationNotifierProvider.notifier)
-            .show(
-              NotificationData(
-                title: 'Success',
-                message: "${images.length} image(s) added",
-                color: Colors.green,
-                icon: Icons.check_circle,
-              ),
-            );
+
+        _showNotification(
+          title: 'Success',
+          message: "${images.length} image(s) added successfully",
+          color: Colors.green,
+          icon: Icons.check_circle,
+        );
       }
     } catch (e) {
-      ref
-          .read(notificationNotifierProvider.notifier)
-          .show(
-            NotificationData(
-              title: 'Error!',
-              message: "Failed to pick images",
-              color: Colors.red,
-              icon: Icons.error,
-            ),
-          );
+      debugPrint("Error picking images: $e");
+      _showNotification(
+        title: 'Error!',
+        message:
+            "Failed to pick images. Please check permissions and try again.",
+        color: Colors.red,
+        icon: Icons.error,
+      );
     }
   }
 
   Future<void> _pickImageFromCamera() async {
     try {
-      final XFile? image = await _picker.pickImage(source: ImageSource.camera);
+      final XFile? image = await _picker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 85, // Compress image
+      );
+
       if (image != null) {
+        // Validate file size
+        final file = File(image.path);
+        final fileSize = await file.length();
+
+        if (fileSize > 10 * 1024 * 1024) {
+          _showNotification(
+            title: 'Error',
+            message: "Image is too large. Please try again.",
+            color: Colors.orange,
+            icon: Icons.warning,
+          );
+          return;
+        }
+
         setState(() {
           selectedImages.add(image);
         });
-        ref
-            .read(notificationNotifierProvider.notifier)
-            .show(
-              NotificationData(
-                title: 'Success',
-                message: "Image captured successfully",
-                color: Colors.green,
-                icon: Icons.check_circle,
-              ),
-            );
+
+        _showNotification(
+          title: 'Success',
+          message: "Image captured successfully",
+          color: Colors.green,
+          icon: Icons.check_circle,
+        );
       }
     } catch (e) {
-      ref
-          .read(notificationNotifierProvider.notifier)
-          .show(
-            NotificationData(
-              title: 'Error!',
-              message: "Failed to capture image",
-              color: Colors.red,
-              icon: Icons.error,
-            ),
-          );
+      debugPrint("Error capturing image: $e");
+      _showNotification(
+        title: 'Error!',
+        message: "Failed to capture image. Please check camera permissions.",
+        color: Colors.red,
+        icon: Icons.error,
+      );
     }
   }
 
@@ -371,29 +409,28 @@ class _SellGiftCardTabState extends ConsumerState<SellGiftCardTab> {
         selectedImages.isNotEmpty;
   }
 
+  String _getValidationErrors() {
+    List<String> errors = [];
+
+    if (selectedGiftCard == null) errors.add("gift card");
+    if (selectedCountry == null) errors.add("country");
+    if (selectedAmount == 0) errors.add("card amount");
+    if (_cardCodesController.text.trim().isEmpty) errors.add("card codes");
+    if (selectedImages.isEmpty) errors.add("card images");
+
+    return errors.join(", ");
+  }
+
   void _handleContinue(String pin) async {
     if (!_isFormValid()) {
-      String missingFields = "";
-      if (selectedGiftCard == null) missingFields += "gift card, ";
-      if (selectedCountry == null) missingFields += "country, ";
-      if (selectedAmount == 0) missingFields += "amount, ";
-      if (_cardCodesController.text.trim().isEmpty) {
-        missingFields += "card codes, ";
-      }
-      if (selectedImages.isEmpty) missingFields += "card images, ";
+      final missingFields = _getValidationErrors();
 
-      missingFields = missingFields.substring(0, missingFields.length - 2);
-
-      ref
-          .read(notificationNotifierProvider.notifier)
-          .show(
-            NotificationData(
-              title: 'Incomplete Form',
-              message: "Please provide: $missingFields",
-              color: Colors.orange,
-              icon: Icons.warning,
-            ),
-          );
+      _showNotification(
+        title: 'Incomplete Form',
+        message: "Please provide the following: $missingFields",
+        color: Colors.orange,
+        icon: Icons.warning,
+      );
       return;
     }
 
@@ -433,92 +470,103 @@ class _SellGiftCardTabState extends ConsumerState<SellGiftCardTab> {
         pin: pin,
       );
 
-      Navigator.pop(context);
+      print('result');
+      print(result['status']);
 
-      ref
-          .read(notificationNotifierProvider.notifier)
-          .show(
-            NotificationData(
-              title: 'Success!',
-              message:
-                  result['message'] ?? "Gift card sale initiated successfully!",
-              color: Colors.green,
-              icon: Icons.check_circle,
-            ),
-          );
+      if (result['status'] == 'fail') {
+        Navigator.pop(context);
+        _showNotification(
+          title: 'Error!',
+          message:
+              result['message'] ??
+              "Gift card sale was unsuccessful, kindly try again!",
+          color: Colors.red,
+          icon: Icons.check_circle,
+        );
+        return;
+      } else {
+        if (!mounted) return;
+        Navigator.pop(context);
 
-      // Show success dialog
-      showDialog(
-        context: context,
-        builder:
-            (context) => AlertDialog(
-              title: Row(
-                children: [
-                  Icon(Icons.check_circle, color: Colors.green),
-                  SizedBox(width: 8),
-                  Text("Sale Submitted"),
-                ],
-              ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text("Your gift card has been submitted for review."),
-                  SizedBox(height: 8),
-                  Text(
-                    "You will be credited once the card is verified.",
-                    style: TextStyle(
-                      fontSize: 12.sp,
-                      color: Colors.grey.shade700,
+        _showNotification(
+          title: 'Success!',
+          message:
+              result['message'] ?? "Gift card sale initiated successfully!",
+          color: Colors.green,
+          icon: Icons.check_circle,
+        );
+
+        // Show success dialog
+        showDialog(
+          context: context,
+          builder:
+              (context) => AlertDialog(
+                title: Row(
+                  children: [
+                    Icon(Icons.check_circle, color: Colors.green),
+                    SizedBox(width: 8),
+                    Text("Sale Submitted", style: TextStyle(fontSize: 20)),
+                  ],
+                ),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text("Your gift card has been submitted for review."),
+                    SizedBox(height: 8),
+                    Text(
+                      "You will be credited once the card is verified.",
+                      style: TextStyle(
+                        fontSize: 12.sp,
+                        color: Colors.grey.shade700,
+                      ),
                     ),
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: Text("OK"),
                   ),
                 ],
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text("OK"),
-                ),
-              ],
-            ),
-      );
+        );
 
-      // Reset form
-      setState(() {
-        selectedGiftCard = null;
-        selectedCountry = null;
-        selectedAmountIndex = null;
-        selectedAmount = 0;
-        quantity = 1;
-        _cardCodesController.clear();
-        selectedImages.clear();
-      });
+        // Reset form
+        setState(() {
+          selectedGiftCard = null;
+          selectedCountry = null;
+          selectedAmountIndex = null;
+          selectedAmount = 0;
+          quantity = 1;
+          _cardCodesController.clear();
+          selectedImages.clear();
+        });
+      }
     } on DioException catch (e) {
+      if (!mounted) return;
       Navigator.pop(context);
+
       String errorMessage =
-          e.response?.data['message'] ?? "Network error occurred";
-      ref
-          .read(notificationNotifierProvider.notifier)
-          .show(
-            NotificationData(
-              title: 'Error!',
-              message: errorMessage,
-              color: Colors.red,
-              icon: Icons.error,
-            ),
-          );
+          e.response?.data['message'] ??
+          "Network error occurred. Please check your connection and try again.";
+
+      _showNotification(
+        title: 'Error!',
+        message: errorMessage,
+        color: Colors.red,
+        icon: Icons.error,
+      );
     } catch (e) {
+      if (!mounted) return;
       Navigator.pop(context);
-      ref
-          .read(notificationNotifierProvider.notifier)
-          .show(
-            NotificationData(
-              title: 'Error!',
-              message: e.toString(),
-              color: Colors.red,
-              icon: Icons.error,
-            ),
-          );
+
+      _showNotification(
+        title: 'Error!',
+        message: "An unexpected error occurred: ${e.toString()}",
+        color: Colors.red,
+        icon: Icons.error,
+      );
     }
   }
 
@@ -1049,7 +1097,7 @@ class _SellGiftCardTabState extends ConsumerState<SellGiftCardTab> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         AppText.body(
-                          "Card Amount",
+                          "Card Amount in dollars",
                           fontSize: 14.sp,
                           color: Colors.grey.shade700,
                         ),
@@ -1150,7 +1198,17 @@ class _SellGiftCardTabState extends ConsumerState<SellGiftCardTab> {
                           _handleContinue(pin);
                         }
                       }
-                      : null,
+                      : () {
+                        // Show error notification when form is invalid
+                        final missingFields = _getValidationErrors();
+                        _showNotification(
+                          title: 'Incomplete Form',
+                          message:
+                              "Please provide the following: $missingFields",
+                          color: Colors.orange,
+                          icon: Icons.warning,
+                        );
+                      },
             ),
 
             SizedBox(height: 16.h),

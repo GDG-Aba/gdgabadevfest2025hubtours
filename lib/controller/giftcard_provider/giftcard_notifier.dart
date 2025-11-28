@@ -130,6 +130,10 @@ class GiftcardNotifier extends _$GiftcardNotifier {
         data: formData,
       );
 
+      print('response.data');
+      print(response);
+      print(response.data);
+
       return response.data;
     } on DioException catch (e) {
       throw Exception(

@@ -8,6 +8,7 @@ const String registerScreen = "register";
 const String registerScreen2 = "register2";
 const String otpVerificationScreen = "otpVerification";
 const String homeNav = "homeNav";
+const String applifecycle = "AppLifecycleManager";
 const String buyDataScreen = "buyData";
 const String buyAirtimeScreen = "buyAirtime";
 const String buyGiftCardScreen = "buyGiftCard";

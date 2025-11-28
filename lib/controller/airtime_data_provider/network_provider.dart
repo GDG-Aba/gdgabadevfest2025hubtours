@@ -22,6 +22,8 @@ Future<List<NetworkModel>> getNetworks(Ref ref) async {
     );
 
     print('response');
+    print('response');
+    print('response');
     print(response);
 
     final List<dynamic> networkJsonList = response.data;

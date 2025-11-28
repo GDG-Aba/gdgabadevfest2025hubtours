@@ -6,6 +6,7 @@ import 'package:maxplug/router/route_constants.dart';
 import 'package:maxplug/screen/auth/authscannerpage.dart';
 import 'package:maxplug/screen/auth/forgotten_password.dart';
 import 'package:maxplug/screen/auth/login_screen.dart';
+import 'package:maxplug/screen/auth/main_app_wrapper.dart';
 import 'package:maxplug/screen/auth/otp_verification_screen.dart';
 import 'package:maxplug/screen/auth/register_screen.dart';
 import 'package:maxplug/screen/auth/register_screen2.dart';
@@ -240,12 +241,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
 
       // Add this route
-      GoRoute(
-        path: '/$authScannerScreen',
-        name: authScannerScreen,
-        builder: (context, state) => const AuthScannerAccess(),
-      ),
-
+      // GoRoute(
+      //   path: '/$authScannerScreen',
+      //   name: authScannerScreen,
+      //   builder: (context, state) =>  AppLifecycleManager(child: ''),
+      // ),
       GoRoute(
         path: '/$kycScreen',
         name: kycScreen,

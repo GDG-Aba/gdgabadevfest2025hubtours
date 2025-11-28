@@ -103,7 +103,7 @@ class MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
             restorationScopeId: 'maxplug_root',
             builder: (context, child) {
               return AppLifecycleManager(
-                lockDuration: const Duration(seconds: 2),
+                lockDuration: const Duration(seconds: 30),
                 child: child ?? const SizedBox.shrink(),
               );
             },

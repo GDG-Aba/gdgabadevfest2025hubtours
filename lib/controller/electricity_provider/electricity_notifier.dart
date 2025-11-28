@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
 import 'package:maxplug/controller/dashboard_provider/dashboard_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -19,26 +20,31 @@ class ElectricityNotifier extends _$ElectricityNotifier {
     required String meterNumber,
   }) async {
     final dio = ref.read(apiServiceProvider);
-    print('verifyMeter CALLED');
-    print({"provider": providerId, "type": type, "meter": meterNumber});
 
-    final response = await dio.post(
-      'https://maxplug.xyz/app/service/verify-electricity',
-      data: {"provider": providerId, "type": type, "meter": meterNumber},
+    debugPrint('🔍 Verifying meter...');
+    debugPrint(
+      'Data: ${{"provider": providerId, "type": type, "meter": meterNumber}}',
     );
-    print('response');
-    print(response);
+
     try {
       final response = await dio.post(
         'https://maxplug.xyz/app/service/verify-electricity',
         data: {"provider": providerId, "type": type, "meter": meterNumber},
       );
-      return response.data;
+
+      debugPrint('✅ Verify Response: ${response.data}');
+      return response.data as Map<String, dynamic>;
     } on DioException catch (e) {
-      throw Exception(
-        e.response?.data['message'] ?? 'Failed to verify meter number.',
-      );
+      print('e.message');
+      print(e);
+      debugPrint('❌ Verify Error: ${e.response?.statusCode}');
+      debugPrint('❌ Error Data: ${e.response?.data}');
+
+      // Don't throw - let the UI handle DioException properly
+      // This prevents the interceptor from catching it
+      rethrow;
     } catch (e) {
+      debugPrint('❌ Unknown Verify Error: $e');
       throw Exception('An unknown error occurred during meter verification.');
     }
   }
@@ -52,44 +58,34 @@ class ElectricityNotifier extends _$ElectricityNotifier {
     required String service,
   }) async {
     final dio = ref.read(apiServiceProvider);
-    print('processPurchase CALLED');
-    final response = await dio.post(
-      'https://maxplug.xyz/app/service/process',
-      data: {
-        "provider": providerId,
-        "type": type,
-        "amount": amount,
-        "service": 'electricity',
-        "meter": meterNumber,
-      },
-    );
-    print('response');
-    print({
+
+    final requestData = {
       "provider": providerId,
       "type": type,
-      "amount": amount,
-      "service": 'electricity',
       "meter": meterNumber,
-    });
-    print(response);
+      "amount": amount,
+      "service": service,
+    };
+
+    debugPrint('💳 Processing purchase...');
+    debugPrint('Data: $requestData');
+
     try {
       final response = await dio.post(
         'https://maxplug.xyz/app/service/process',
-        data: {
-          "provider": providerId,
-          "type": type,
-          "meter": meterNumber,
-          "amount": amount,
-          "service": service,
-        },
+        data: requestData,
       );
-      return response.data;
+
+      debugPrint('✅ Purchase Response: ${response.data}');
+      return response.data as Map<String, dynamic>;
     } on DioException catch (e) {
-      throw Exception(
-        e.response?.data['message'] ??
-            'Failed to process electricity purchase.',
-      );
+      debugPrint('❌ Purchase Error: ${e.response?.statusCode}');
+      debugPrint('❌ Error Data: ${e.response?.data}');
+
+      // Don't throw - let the UI handle DioException properly
+      rethrow;
     } catch (e) {
+      debugPrint('❌ Unknown Purchase Error: $e');
       throw Exception('An unknown error occurred during purchase.');
     }
   }

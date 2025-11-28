@@ -1,3 +1,5 @@
+// ignore_for_file: invalid_annotation_target
+
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'network_model.freezed.dart';
@@ -11,6 +13,9 @@ class NetworkModel with _$NetworkModel {
     required String status,
     required String airtime,
     required String data,
+    required String prefix,
+    @JsonKey(name: 'created_at') required String createdAt,
+    @JsonKey(name: 'updated_at') required String updatedAt,
   }) = _NetworkModel;
 
   factory NetworkModel.fromJson(Map<String, dynamic> json) =>

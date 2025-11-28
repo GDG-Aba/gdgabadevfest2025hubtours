@@ -7,7 +7,7 @@ part of 'electricity_notifier.dart';
 // **************************************************************************
 
 String _$electricityNotifierHash() =>
-    r'01a5e954e08d3d51c3143111d6ab9b4096af91f6';
+    r'9d802168a74d946af71c4cf19d26abb2ee0d6b3d';
 
 /// See also [ElectricityNotifier].
 @ProviderFor(ElectricityNotifier)

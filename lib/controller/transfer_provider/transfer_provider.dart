@@ -198,6 +198,7 @@ class TransferNotifier extends StateNotifier<TransferState> {
     required double amount,
     required String bankName,
     required String accountName,
+    required String pin,
   }) async {
     final dio = ref.read(apiServiceProvider);
     state = state.copyWith(isTransferring: true);
@@ -211,6 +212,7 @@ class TransferNotifier extends StateNotifier<TransferState> {
         "bankCode": bankCode,
         "accountNumber": accountNumber,
         "accountName": accountName,
+        "pin": pin,
       };
       print('body');
       print(body);

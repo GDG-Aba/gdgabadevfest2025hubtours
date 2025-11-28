@@ -1,4 +1,4 @@
-// electricity_selection_components.dart
+// electricity_selection_sheets.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -116,9 +116,9 @@ class _ElectricitySelectionSheetState<T>
         filteredItems =
             widget.items.where((item) {
               if (item is ElectricityProvider) {
-                return (item as ElectricityProvider).name
-                    .toLowerCase()
-                    .contains(query);
+                final provider = item as ElectricityProvider;
+                return provider.name.toLowerCase().contains(query) ||
+                    provider.code.toLowerCase().contains(query);
               } else if (item is ServiceType) {
                 return (item as ServiceType).name.toLowerCase().contains(query);
               }
@@ -295,99 +295,9 @@ class _ElectricitySelectionSheetState<T>
 
 // Electricity Provider Selection
 class ElectricityProviderSelection {
-  static const List<ElectricityProvider> providers = [
-    ElectricityProvider(
-      id: 3,
-      name: "Kano Electric",
-      code: "KEDCO",
-      planId: "kano-electric",
-      icon: Icons.electrical_services,
-      color: Colors.red,
-    ),
-    ElectricityProvider(
-      id: 3,
-      name: "Ibadan Electric",
-      code: "IBEDC",
-      planId: "ibadan-electric",
-      icon: Icons.electrical_services,
-      color: Colors.yellow,
-    ),
-    ElectricityProvider(
-      id: 6,
-      name: "Enugu Electric",
-      code: "ENUGU",
-      planId: "enugu-electric",
-      icon: Icons.electrical_services,
-      color: Colors.grey,
-    ),
-    ElectricityProvider(
-      id: 6,
-      name: "Benin Electric",
-      code: "BENIN",
-      planId: "benin-electric",
-      icon: Icons.electrical_services,
-      color: Colors.indigo,
-    ),
-    ElectricityProvider(
-      id: 11,
-      planId: "yola-electric",
-      name: "Ikeja Electric (IKEDC)",
-      code: "IKEDC",
-      icon: Icons.electrical_services,
-      color: Colors.blue,
-    ),
-    ElectricityProvider(
-      id: 14,
-      planId: "aba-electric",
-      name: "Aba Electric",
-      code: "ABA",
-      icon: Icons.electrical_services,
-      color: Colors.green,
-    ),
-    ElectricityProvider(
-      id: 8,
-      planId: "abuja-electric",
-      name: "Abuja Electricity (AEDC)",
-      code: "AEDC",
-      icon: Icons.electrical_services,
-      color: Colors.orange,
-    ),
-    ElectricityProvider(
-      id: 4,
-      planId: "portharcourt-electric",
-      name: "Port Harcourt Electric (PHED)",
-      code: "PHED",
-      icon: Icons.electrical_services,
-      color: Colors.purple,
-    ),
-    ElectricityProvider(
-      id: 9,
-      planId: "enugu-electric",
-      name: "Enugu Electricity (EEDC)",
-      code: "EEDC",
-      icon: Icons.electrical_services,
-      color: Colors.red,
-    ),
-    ElectricityProvider(
-      id: 7,
-      planId: "kaduna-electric",
-      name: "Kaduna Electric (KEDC)",
-      code: "KEDC",
-      icon: Icons.electrical_services,
-      color: Colors.teal,
-    ),
-    ElectricityProvider(
-      id: 5,
-      planId: "jos-electric",
-      name: "Jos Electricity (JED)",
-      code: "JED",
-      icon: Icons.electrical_services,
-      color: Colors.indigo,
-    ),
-  ];
-
   static Future<ElectricityProvider?> show({
     required BuildContext context,
+    required List<ElectricityProvider> providers,
     ElectricityProvider? selectedProvider,
   }) {
     return ElectricitySelectionSheet.show<ElectricityProvider>(
@@ -398,7 +308,7 @@ class ElectricityProviderSelection {
       searchHint: "Search electricity providers...",
       itemBuilder:
           (provider, isSelected) => AnimatedContainer(
-            duration: Duration(milliseconds: 10),
+            duration: Duration(milliseconds: 200),
             padding: EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: isSelected ? secondary.withOpacity(0.1) : Colors.white,
@@ -421,13 +331,13 @@ class ElectricityProviderSelection {
             child: Row(
               children: [
                 Container(
-                  width: 40,
-                  height: 40,
+                  width: 48,
+                  height: 48,
                   decoration: BoxDecoration(
                     color: provider.color.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(provider.icon, color: provider.color, size: 20),
+                  child: Icon(provider.icon, color: provider.color, size: 24),
                 ),
                 SizedBox(width: 16),
                 Expanded(
@@ -441,15 +351,42 @@ class ElectricityProviderSelection {
                             isSelected ? FontWeight.w600 : FontWeight.w500,
                         color: isSelected ? primary : black,
                       ),
-                      AppText.body(
-                        "Code: ${provider.code}",
-                        fontSize: 12.sp,
-                        color: Colors.grey.shade600,
+                      SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.grey.shade100,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              provider.code,
+                              style: TextStyle(
+                                fontSize: 11.sp,
+                                color: Colors.grey.shade700,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                          SizedBox(width: 8),
+                          Text(
+                            "ID: ${provider.id}",
+                            style: TextStyle(
+                              fontSize: 11.sp,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-                if (isSelected) Icon(Icons.check, color: secondary, size: 16),
+                if (isSelected)
+                  Icon(Icons.check_circle, color: secondary, size: 24),
               ],
             ),
           ),
@@ -484,7 +421,7 @@ class ServiceTypeSelection {
       showSearch: false,
       itemBuilder:
           (serviceType, isSelected) => AnimatedContainer(
-            duration: Duration(milliseconds: 10),
+            duration: Duration(milliseconds: 200),
             padding: EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: isSelected ? secondary.withOpacity(0.1) : Colors.white,
@@ -535,7 +472,8 @@ class ServiceTypeSelection {
                     ],
                   ),
                 ),
-                if (isSelected) Icon(Icons.check, color: secondary, size: 16),
+                if (isSelected)
+                  Icon(Icons.check_circle, color: secondary, size: 24),
               ],
             ),
           ),

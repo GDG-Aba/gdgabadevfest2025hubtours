@@ -8,18 +8,21 @@ class PosScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: CustomAppbar(title: "POS", hasBackButton: false),
-      body: Padding(
-        padding: const EdgeInsets.all(8.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Image.asset(posImg),
-            SizedBox(height: 20),
-            AppText.body("Coming soon...", fontSize: 20),
-            SizedBox(height: 70),
-          ],
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        appBar: CustomAppbar(title: "POS", hasBackButton: false),
+        body: Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Image.asset(posImg),
+              SizedBox(height: 20),
+              AppText.body("Coming soon...", fontSize: 20),
+              SizedBox(height: 70),
+            ],
+          ),
         ),
       ),
     );

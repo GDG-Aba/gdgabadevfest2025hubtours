@@ -7,7 +7,7 @@ part of 'personal_info_provider.dart';
 // **************************************************************************
 
 String _$personalInfoNotifierHash() =>
-    r'bdfec0903e18e961174d552fa86640937a879237';
+    r'e5d7a0b594571881f469f78706c9e469f5a30c22';
 
 /// See also [PersonalInfoNotifier].
 @ProviderFor(PersonalInfoNotifier)
